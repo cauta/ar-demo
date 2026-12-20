@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>AR web mẫu</title>
+<meta name="claude:search" content="Trang web mẫu mô phỏng AR: các vật thể 3D đặt trên mặt sàn, có thể chạm để chọn, kéo để di chuyển, dùng hai ngón để xoay và phóng to thu nhỏ, chạm hai lần để vật nhảy lên. Nền có thể là camera, một ảnh tự chọn hoặc phòng ảo. Giống một bản demo AR kiểu đặt đồ nội thất hay đồ chơi lên bàn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eaf6fa;--deep:#06222e;--glass:rgba(6,34,46,.72);--line:rgba(223,241,247,.18);--hot:#ff2e7e;--ice:#dff1f7}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+button{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:transparent;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#room{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0%,#1d5b73 0%,#0b3343 45%,#06222e 100%)}
+#room::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(#0e3a4a00,#0a2c39 60%)}
+#bgImg,#vid{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;display:flex;gap:10px;align-items:center;justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}
+h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+#sel{font-size:13px;opacity:.85;margin-top:3px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.seg{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:3px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.seg button{padding:0 12px;height:36px;border-radius:999px;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--ice);color:var(--deep)}
+</style>
+<div id="room"></div>
+<img id="bgImg" alt="">
+<video id="vid" playsinline muted autoplay></video>
+<canvas id="c" aria-label="Khung 3D tương tác"></canvas>
+<header>
+  <div><h1>AR web mẫu</h1><div id="sel">Chưa chọn vật nào</div></div>
+  <div class="seg" role="group" aria-label="Nền">
+    <button id="bRoom" aria-pressed="true">Phòng ảo</button>
+    <button id="bPhoto" aria-pressed="false">Ảnh</button>
+    <button id="bCam" aria-pressed="false">Camera</button>
+  </div>
+  <input id="file" type="file" accept="image/*" hidden>
+</header>
+
+<style>
+#tools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:4px;padding:6px;background:var(--glass);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
+#tools button{flex:none;min-width:52px;height:56px;border-radius:16px;display:grid;place-items:center;gap:2px;padding:4px 6px;font-size:11px;font-weight:600}
+#tools button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tools button:active{background:rgba(255,255,255,.12)}
+#tools button[disabled]{opacity:.35}
+#tools .add{background:var(--hot);color:#fff}
+#sheet{position:fixed;left:0;right:0;bottom:0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);background:#0a2c39;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(110%);transition:transform .25s ease}
+#sheet.open{transform:none}
+#sheet h2{font:700 18px "Space Grotesk",sans-serif;margin:0 0 12px}
+#kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+#kinds button{height:84px;border-radius:16px;background:rgba(223,241,247,.08);border:1px solid var(--line);display:grid;place-items:center;font-size:13px;padding:8px}
+#kinds i{display:block;width:30px;height:30px;border-radius:9px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 76px);transform:translateX(-50%);width:min(92vw,440px);background:var(--ice);color:var(--deep);padding:12px 14px;border-radius:14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%);width:min(92vw,420px);background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:13px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#hint ul{margin:0;padding-left:18px}
+#hint button{margin-top:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--ice);color:var(--deep)}
+#hint small{display:block;opacity:.7;margin-top:6px}
+</style>
+<nav id="tools" aria-label="Công cụ">
+  <button class="add" id="tAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Thêm</button>
+  <button id="tColor"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16"/></svg>Màu</button>
+  <button id="tRotL"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Xoay</button>
+  <button id="tBig"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4M11 8v6M8 11h6"/></svg>To</button>
+  <button id="tSmall"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4M8 11h6"/></svg>Nhỏ</button>
+  <button id="tJump"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Nhảy</button>
+  <button id="tDel"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Xóa</button>
+  <button id="tView"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Góc nhìn</button>
+</nav>
+<div id="sheet" role="dialog" aria-label="Thêm vật thể"><h2>Thêm vật thể</h2><div id="kinds"></div></div>
+<div id="toast" role="status"></div>
+<div id="hint">
+  <ul>
+    <li>Chạm vào vật để chọn, kéo để di chuyển trên sàn</li>
+    <li>Hai ngón trên vật: xoay và phóng to, thu nhỏ</li>
+    <li>Chạm hai lần: vật nhảy lên</li>
+    <li>Kéo nền trống: xoay góc nhìn · hai ngón: zoom</li>
+  </ul>
+  <small>Máy tính: Shift + kéo để xoay vật, cuộn chuột để đổi cỡ.</small>
+  <button id="hintOk">Đã hiểu</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(55,1,0.1,100);
+const target=new THREE.Vector3(0,0.4,0);
+let th=0.55,ph=1.08,rad=7;
+const placeCam=()=>{cam.position.set(target.x+rad*Math.sin(ph)*Math.sin(th),target.y+rad*Math.cos(ph),target.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(target)};
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x335566,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.95);
+sun.position.set(3,7,4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7});
+scene.add(sun);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.38}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(12,24,0xdff1f7,0xdff1f7);
+grid.material.transparent=true;grid.material.opacity=.14;scene.add(grid);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.62,.72,48),new THREE.MeshBasicMaterial({color:0xff2e7e,transparent:true,opacity:.9,side:THREE.DoubleSide}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.01;ring.visible=false;scene.add(ring);
+
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.08});
+const mesh=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x||0,y||0,z||0);o.castShadow=true;o.receiveShadow=true;return o};
+const KINDS={
+  gift:{n:'Hộp quà',c:0xff2e7e,make(m){const g=new THREE.Group();g.add(mesh(new THREE.BoxGeometry(.8,.8,.8),m,0,.4));const r=M(0xffd23f);g.add(mesh(new THREE.BoxGeometry(.84,.84,.16),r,0,.4));const r2=mesh(new THREE.BoxGeometry(.84,.84,.16),r,0,.4);r2.rotation.y=Math.PI/2;g.add(r2);g.add(mesh(new THREE.TorusGeometry(.14,.05,10,24),r,0,.86));return g}},
+  ball:{n:'Quả bóng',c:0x2ec4ff,make(m){const g=new THREE.Group();g.add(mesh(new THREE.SphereGeometry(.42,40,28),m,0,.42));const b=mesh(new THREE.TorusGeometry(.42,.035,10,48),M(0xffffff),0,.42);b.rotation.x=Math.PI/2;g.add(b);return g}},
+  knot:{n:'Nút xoắn',c:0x7a5cff,make(m){const g=new THREE.Group();const k=mesh(new THREE.TorusKnotGeometry(.32,.11,120,16),m,0,.75);k.userData.spin=1;g.add(k);g.add(mesh(new THREE.CylinderGeometry(.3,.38,.18,32),M(0xdff1f7),0,.09));return g}},
+  chair:{n:'Ghế',c:0xe07a3f,make(m){const g=new THREE.Group();g.add(mesh(new THREE.BoxGeometry(.8,.1,.8),m,0,.5));g.add(mesh(new THREE.BoxGeometry(.8,.8,.1),m,0,.95,-.35));const l=M(0x3b2a20);for(const[x,z]of[[-.33,-.33],[.33,-.33],[-.33,.33],[.33,.33]])g.add(mesh(new THREE.CylinderGeometry(.04,.04,.5,10),l,x,.25,z));return g}},
+  tree:{n:'Cây thông',c:0x3ddc97,make(m){const g=new THREE.Group();g.add(mesh(new THREE.CylinderGeometry(.08,.1,.4,12),M(0x6b4a2f),0,.2));[[.5,.6,.55],[.4,.5,.9],[.28,.42,1.22]].forEach(([r,h,y])=>g.add(mesh(new THREE.ConeGeometry(r,h,24),m,0,y)));return g}},
+  lamp:{n:'Đèn bàn',c:0xffd23f,make(m){const g=new THREE.Group();const d=M(0x22313a);g.add(mesh(new THREE.CylinderGeometry(.28,.3,.06,32),d,0,.03));g.add(mesh(new THREE.CylinderGeometry(.03,.03,.9,10),d,0,.48));const s=mesh(new THREE.ConeGeometry(.32,.36,32,1,true),m,0,1.02);s.material.side=THREE.DoubleSide;g.add(s);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.08,16,12),new THREE.MeshBasicMaterial({color:0xfff3c4}));bulb.position.y=.9;g.add(bulb);const pl=new THREE.PointLight(0xffe8a0,.7,3);pl.position.y=.85;g.add(pl);return g}}
+};
+const PAL=[0xff2e7e,0x2ec4ff,0xffd23f,0x3ddc97,0x7a5cff,0xe07a3f,0xf4f4f4];
+const objs=[];let sel=null;
+
+function add(kind,x,z,ry,s,col){
+  const k=KINDS[kind],m=M(col??k.c),g=k.make(m);
+  g.userData={kind,m,col:col??k.c,vy:0};
+  if(x===undefined){x=(Math.random()-.5)*4;z=(Math.random()-.5)*3}
+  g.position.set(x,0,z);g.rotation.y=ry||0;g.scale.setScalar(s||1);
+  scene.add(g);objs.push(g);return g;
+}
+function select(o){sel=o;ring.visible=!!o;$('sel').textContent=o?'Đã chọn: '+KINDS[o.userData.kind].n:'Chưa chọn vật nào';
+  for(const b of['tColor','tRotL','tBig','tSmall','tJump','tDel'])$(b).disabled=!o;save()}
+function jump(o){if(o&&o.position.y<.01)o.userData.vy=5}
+
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),tmp=new THREE.Vector3(),off=new THREE.Vector3();
+const setNdc=(x,y)=>{const r=cv.getBoundingClientRect();ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)};
+function pick(x,y){setNdc(x,y);const h=ray.intersectObjects(objs,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.kind)o=o.parent;return o}
+const floorPt=(x,y)=>{setNdc(x,y);return ray.ray.intersectPlane(plane,tmp)?tmp.clone():null};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const ptrs=new Map();let mode=null,last=null,moved=0,g0=null,base=null,lastTap={t:0,o:null};
+const gest=()=>{const[a,b]=[...ptrs.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,a:Math.atan2(b.y-a.y,b.x-a.x)}};
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){moved=0;last={x:e.clientX,y:e.clientY};
+    const o=pick(e.clientX,e.clientY);
+    if(o){select(o);mode=e.shiftKey?'rot':'move';const p=floorPt(e.clientX,e.clientY);if(p)off.copy(o.position).sub(p).setY(0)}
+    else mode='orbit';
+  }else if(ptrs.size===2){g0=gest();base={s:sel?sel.scale.x:1,r:sel?sel.rotation.y:0,rad};mode=(mode==='move'||mode==='rot')&&sel?'pinchObj':'pinchCam'}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===1&&last){const dx=e.clientX-last.x,dy=e.clientY-last.y;moved+=Math.abs(dx)+Math.abs(dy);last={x:e.clientX,y:e.clientY};
+    if(mode==='move'&&sel){const f=floorPt(e.clientX,e.clientY);if(f){sel.position.x=clamp(f.x+off.x,-5.5,5.5);sel.position.z=clamp(f.z+off.z,-5.5,5.5)}}
+    else if(mode==='rot'&&sel)sel.rotation.y+=dx*.012;
+    else if(mode==='orbit'){th-=dx*.006;ph=clamp(ph-dy*.006,.35,1.45);placeCam()}
+  }else if(ptrs.size===2&&g0){const g=gest();moved+=10;
+    if(mode==='pinchObj'&&sel){sel.scale.setScalar(clamp(base.s*g.d/g0.d,.3,3));sel.rotation.y=base.r-(g.a-g0.a)}
+    else{rad=clamp(base.rad*g0.d/g.d,3.5,14);placeCam()}}
+});
+const up=e=>{
+  if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+  if(ptrs.size===0){
+    if(moved<8){const o=pick(e.clientX,e.clientY),now=performance.now();
+      if(!o)select(null);else if(lastTap.o===o&&now-lastTap.t<320)jump(o);
+      lastTap={t:now,o}}
+    mode=null;last=null;save();
+  }else{mode='hold';last=null}
+};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(sel)sel.scale.setScalar(clamp(sel.scale.x*(e.deltaY<0?1.08:.92),.3,3));else{rad=clamp(rad*(e.deltaY<0?.92:1.08),3.5,14);placeCam()}},{passive:false});
+
+$('tAdd').onclick=()=>$('sheet').classList.toggle('open');
+$('kinds').innerHTML=Object.entries(KINDS).map(([k,v])=>`<button data-k="${k}"><i style="background:#${v.c.toString(16).padStart(6,'0')}"></i>${v.n}</button>`).join('');
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=add(b.dataset.k);o.position.y=2.2;select(o);$('sheet').classList.remove('open')};
+$('tColor').onclick=()=>{if(!sel)return;const u=sel.userData,i=(PAL.indexOf(u.col)+1)%PAL.length;u.col=PAL[i];u.m.color.setHex(u.col);save()};
+let spinTo=null;
+$('tRotL').onclick=()=>{if(sel)spinTo={o:sel,to:sel.rotation.y+Math.PI/4}};
+$('tBig').onclick=()=>{if(sel){sel.scale.setScalar(clamp(sel.scale.x*1.2,.3,3));save()}};
+$('tSmall').onclick=()=>{if(sel){sel.scale.setScalar(clamp(sel.scale.x/1.2,.3,3));save()}};
+$('tJump').onclick=()=>jump(sel);
+$('tDel').onclick=()=>{if(!sel)return;scene.remove(sel);objs.splice(objs.indexOf(sel),1);select(null)};
+$('tView').onclick=()=>{th=.55;ph=1.08;rad=7;placeCam()};
+$('hintOk').onclick=()=>$('hint').remove();
+
+/* Nền: phòng ảo, ảnh, camera */
+const vid=$('vid'),img=$('bgImg');let stream=null;
+function setBg(m){
+  for(const[id,k]of[['bRoom','room'],['bPhoto','photo'],['bCam','cam']])$(id).setAttribute('aria-pressed',k===m);
+  $('room').style.display=m==='room'?'block':'none';img.style.display=m==='photo'?'block':'none';vid.style.display=m==='cam'?'block':'none';
+  grid.visible=m==='room';
+  if(m!=='cam'&&stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+}
+let tt;const toast=t=>{const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(tt);tt=setTimeout(()=>el.style.display='none',6500)};
+$('bRoom').onclick=()=>setBg('room');
+$('bPhoto').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;img.src=URL.createObjectURL(f);setBg('photo')};
+$('bCam').onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});vid.srcObject=stream;await vid.play();setBg('cam')}
+  catch(err){setBg('room');toast('Không mở được camera ở đây (khung xem này chặn camera). Hãy chọn "Ảnh" để chụp hoặc chọn ảnh làm nền, hoặc mở trang này trên HTTPS của bạn để dùng camera thật.')}
+};
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);
+
+/* Lưu trạng thái khi trang tải lại */
+function save(){window.claude?.hot?.snapshot?.(()=>({o:objs.map(o=>[o.userData.kind,+o.position.x.toFixed(2),+o.position.z.toFixed(2),+o.rotation.y.toFixed(2),+o.scale.x.toFixed(2),o.userData.col])}))}
+function start(d){
+  if(d&&Array.isArray(d.o)&&d.o.length)d.o.forEach(a=>KINDS[a[0]]&&add(...a));
+  else{add('gift',-1.6,.4,.3);add('ball',.2,1.2);add('knot',1.7,-.3);add('chair',-.4,-1.4,.5);add('tree',2.4,1.6);add('lamp',-2.6,-1.2)}
+  select(null);resize();placeCam();
+  const clk=new THREE.Clock();
+  renderer.setAnimationLoop(()=>{const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+    for(const o of objs){const u=o.userData;
+      if(u.vy||o.position.y>0){o.position.y+=u.vy*dt;u.vy-=14*dt;if(o.position.y<=0){o.position.y=0;u.vy=Math.abs(u.vy)>1.2?-u.vy*.45:0}}
+      o.traverse(c=>{if(c.userData.spin)c.rotation.y+=dt*1.2});}
+    if(spinTo){const o=spinTo.o,d=spinTo.to-o.rotation.y;o.rotation.y+=d*Math.min(1,dt*10);if(Math.abs(d)<.002){o.rotation.y=spinTo.to;spinTo=null;save()}}
+    if(sel){ring.position.x=sel.position.x;ring.position.z=sel.position.z;ring.scale.setScalar(sel.scale.x*(1+.06*Math.sin(t*5)))}
+    renderer.render(scene,cam)});
+}
+const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
