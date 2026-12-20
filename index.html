@@ -44,6 +44,15 @@ h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px 
 #mk a{color:#ffc46b;font-size:13px}
 #mkProg{min-height:20px;margin:8px 0;font-size:13px;color:#ffc46b}
 #mkCancel{height:38px;padding:0 16px;border-radius:999px;background:rgba(255,233,199,.12)}
+#cap{position:fixed;inset:0;display:none;pointer-events:none}
+#cap.open{display:block}
+#cap .frame{position:absolute;left:50%;top:44%;width:64vmin;height:64vmin;transform:translate(-50%,-50%);border:3px dashed rgba(255,233,199,.9);border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.25)}
+#cap .panel{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);margin:auto;max-width:440px;background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:12px;pointer-events:auto;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:13px}
+#cap p{margin:0 0 10px}
+#capGo{width:100%;height:48px;border-radius:14px;background:var(--hot);color:#fff;font-size:15px}
+#cap .row2{display:flex;gap:8px;margin-top:8px}
+#cap .row2 button{flex:1;height:36px;border-radius:999px;background:rgba(255,233,199,.12);font-size:12px}
+#capProg{min-height:18px;margin-top:8px;color:#ffc46b}
 #scan{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:13px;display:none;pointer-events:none}
 #bAR.on{background:var(--glass);border:1px solid var(--line);box-shadow:none}
 .seg button{height:32px;padding:0 11px;font-size:12px}
@@ -79,12 +88,21 @@ h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px 
       <button id="bPhoto" aria-pressed="false">Ảnh</button>
       <button id="bCam" aria-pressed="false">Camera</button>
     </div>
-    <div id="arRow"><button id="bMk">Ảnh mẫu</button><button id="bAR">Bật AR</button></div>
+    <div id="arRow"><button id="bMk">Bám vật</button><button id="bAR">Bật AR</button></div>
   </div>
   <input id="file" type="file" accept="image/*" hidden>
 </header>
 <div id="toast" role="status"></div>
-<div id="scan">Hướng camera vào ảnh mẫu…</div>
+<div id="scan">Hướng camera vào vật đã bám…</div>
+<div id="cap">
+  <div class="frame"></div>
+  <div class="panel">
+    <p>Hướng camera xuống một vật phẳng có hoa văn (sách, hộp bánh, tờ báo…) cho lọt vào khung, rồi bấm:</p>
+    <button id="capGo">Bám vào đây</button>
+    <div class="row2"><button id="capMore">Tùy chọn khác</button><button id="capClose">Hủy</button></div>
+    <div id="capProg"></div>
+  </div>
+</div>
 <div id="mk" role="dialog" aria-label="AR bám ảnh mẫu">
   <h2>AR bám ảnh mẫu</h2>
   <p>Đặt một vật phẳng nhiều chi tiết lên sàn hoặc bàn (bìa sách, hộp bánh, poster…) rồi chụp thẳng từ trên xuống. Hoặc dùng ảnh mẫu có sẵn: mở trên máy khác hay in ra rồi đặt xuống.</p>
@@ -187,6 +205,8 @@ const fireLight=new THREE.PointLight(0xff7a2a,1.4,4,2);fireLight.position.y=TOP+
 const glowMat=new THREE.MeshBasicMaterial({map:radial([[0,'rgba(255,150,60,.9)'],[.35,'rgba(255,90,20,.35)'],[1,'rgba(255,60,0,0)']]),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
 const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),glowMat);glow.rotation.x=-PI/2;glow.position.y=.004;barrel.add(glow);
 world.add(barrel);
+const blobMat=new THREE.MeshBasicMaterial({map:radial([[0,'rgba(0,0,0,.75)'],[.5,'rgba(0,0,0,.35)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false});
+const blobB=new THREE.Mesh(new THREE.PlaneGeometry(.95,.95),blobMat);blobB.rotation.x=-PI/2;blobB.position.y=.002;blobB.visible=false;blobB.renderOrder=-1;barrel.add(blobB);
 
 /* ---------- Hạt: lửa, khói, tàn lửa ---------- */
 const PV=`attribute float size;attribute float alpha;attribute vec3 aColor;uniform float uScale;varying vec3 vC;varying float vA;
@@ -263,6 +283,7 @@ const pile=new THREE.Mesh(boxGeo,[edgeMat,edgeMat,topMat,edgeMat,edgeMat,edgeMat
 const loose=[0,1].map(i=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(PW,PD),new THREE.MeshStandardMaterial({map:paperTex,roughness:.85,side:THREE.DoubleSide}));m.rotation.order='YXZ';m.rotation.set(-PI/2,(i?-.18:.12),0);m.position.set(i?.015:-.012,0,i?-.01:.012);m.castShadow=true;stack.add(m);return m});
 let pileH=.11;const setPile=()=>{pile.scale.y=pileH;loose.forEach((m,i)=>m.position.y=pileH+.002+i*.002)};setPile();
 world.add(stack);
+const blobS=new THREE.Mesh(new THREE.PlaneGeometry(.46,.34),blobMat);blobS.rotation.x=-PI/2;blobS.position.y=.002;blobS.visible=false;blobS.renderOrder=-1;stack.add(blobS);
 const objs=[barrel,stack];
 
 /* Tờ giấy bay và cháy: shader cháy xém theo nhiễu */
@@ -370,7 +391,7 @@ $('bCam').onclick=startCam;
 /* ---------- AR ---------- */
 let xrOK=false;
 if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-ar').then(v=>{xrOK=v;showARBtn()}).catch(()=>{});
-function showARBtn(){const b=$('bAR');b.textContent=arMode?'Thoát AR':xrOK?'Bật AR (bám sàn)':'Bật AR';b.classList.toggle('on',!!arMode);b.style.display=arMode||xrOK||bg==='cam'?'block':'none';
+function showARBtn(){const b=$('bAR');b.textContent=arMode?'Thoát AR':xrOK?'AR bám sàn':'Xoay tại chỗ';b.classList.toggle('on',!!arMode);b.style.display=arMode||xrOK||bg==='cam'?'block':'none';
   $('orbitBtns').style.display=arMode?'none':'grid';$('calibBox').style.display=arMode?'block':'none';
   $('gyroOnly').style.display=arMode==='gyro'?'block':'none';$('bCenter').style.display=arMode==='gyro'?'block':'none';$('bReplace').style.display=arMode==='xr'?'block':'none';
   $('bMk').style.display=arMode?'none':'block';$('sizeRow').style.display=arMode==='marker'?'grid':'none';$('bNewMk').style.display=arMode==='marker'?'block':'none'}
@@ -431,7 +452,7 @@ async function startXR(){
   s.addEventListener('select',onXRSelect);s.addEventListener('end',endXR);
   toast('Hướng camera xuống sàn và di chuyển nhẹ. Khi thấy vòng tròn trắng, chạm để đặt thùng.');
 }
-$('ui').addEventListener('beforexrselect',e=>{if(e.target.closest('button,input,#dock,.seg,#mk'))e.preventDefault()});
+$('ui').addEventListener('beforexrselect',e=>{if(e.target.closest('button,input,#dock,.seg,#mk,#cap'))e.preventDefault()});
 const m4=new THREE.Matrix4();
 function xrFrame(frame){
   if(!hitSrc)return;
@@ -457,68 +478,113 @@ function endXR(){
   setBg('room');resize();placeCam();
 }
 
-/* ---------- MindAR: bám ảnh mẫu (6DoF, chạy cả iPhone) ---------- */
-let MIND=null,ctrl=null,postM=null,mkBusy=false,shS=0;
-const anchor=new THREE.Group();anchor.matrixAutoUpdate=false;scene.add(anchor);
-const mkProg=t=>$('mkProg').textContent=t;
-$('bMk').onclick=()=>{mkProg('');$('mk').classList.add('open')};
-$('mkCancel').onclick=()=>$('mk').classList.remove('open');
-$('mkShot').onclick=()=>$('mkFile').click();
-$('mkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)buildMarker(URL.createObjectURL(f))};
-$('mkDef').onclick=()=>buildMarker('target.jpg');
-$('bNewMk').onclick=()=>{stopMarker();mkProg('');$('mk').classList.add('open')};
-$('sIn').oninput=e=>{const v=+e.target.value;$('sOut').textContent=v.toFixed(1).replace(/\.0$/,'')+'×';if(arMode==='marker')world.scale.setScalar(v)};
-const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('không đọc được ảnh'));i.src=src});
+/* ---------- MindAR: bám vật (6DoF), hướng "lên" lấy từ cảm biến trọng lực ---------- */
+let MIND=null,ctrl=null,postM=null,mkBusy=false,mkState='none',upInit=false;
+const mm=new THREE.Matrix4(),lostPose=new THREE.Matrix4(),m1=new THREE.Matrix4(),basis=new THREE.Matrix4();
+const vX=new THREE.Vector3(),vY=new THREE.Vector3(),vZ=new THREE.Vector3(),vP=new THREE.Vector3(),upS=new THREE.Vector3(0,1,0),upT=new THREE.Vector3(),vS=new THREE.Vector3();
+const cq=new THREE.Quaternion(),cqi=new THREE.Quaternion(),qq=new THREE.Quaternion();
+const mkProg=t=>$('mkProg').textContent=t,capProg=t=>$('capProg').textContent=t;
+const askMotion=()=>{const DOE=window.DeviceOrientationEvent;if(DOE&&typeof DOE.requestPermission==='function')DOE.requestPermission().catch(()=>{});addEventListener('deviceorientation',onOri)};
+function devQuat(out){const orient=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*D;
+  eu.set(ori.b*D,ori.a*D,-ori.g*D,'YXZ');return out.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(zee,-orient))}
 const camLive=()=>bg==='cam'&&stream&&stream.getVideoTracks()[0]&&stream.getVideoTracks()[0].readyState==='live'&&vid.videoWidth>0;
+async function ensureCam(){if(!camLive()){stopStream();if(!(await startCam()))throw new Error('không mở được camera')}}
+async function loadMind(prog){if(!MIND){prog('Đang tải thư viện nhận diện (khoảng 2 MB, lần đầu hơi lâu)…');MIND=await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js')}}
+async function compileFrom(src,prog){
+  const comp=new MIND.Compiler();
+  await comp.compileImageTargets([src],p=>prog('Đang phân tích… '+Math.round(p)+'%'));
+  const md=comp.data[0].matchingData[0],n=(md.maximaPoints||[]).length+(md.minimaPoints||[]).length;
+  return{buf:comp.exportData(),n};
+}
+const PLAIN='Chỗ này quá ít chi tiết nên không bám được. Hãy đặt một cuốn sách, hộp bánh hoặc tờ báo xuống rồi thử lại.';
+$('bMk').onclick=async()=>{askMotion();capProg('');$('cap').classList.add('open');world.visible=false;$('hint')?.remove();try{await ensureCam()}catch(e){capProg('Không mở được camera.')}};
+const capOff=()=>{$('cap').classList.remove('open');if(arMode!=='marker')world.visible=true};
+$('capClose').onclick=capOff;
+$('capMore').onclick=()=>{capOff();mkProg('');$('mk').classList.add('open')};
+$('capGo').onclick=async()=>{
+  if(mkBusy)return;mkBusy=true;
+  try{
+    await ensureCam();await loadMind(capProg);
+    const vw=vid.videoWidth,vh=vid.videoHeight,cw=innerWidth,ch=innerHeight,sc=Math.max(cw/vw,ch/vh);
+    const side=Math.min(cw,ch)*.64/sc,cx=vw/2-(cw/2-cw/2)/sc,cy=vh/2+(ch*.44-ch/2)/sc;
+    const k=Math.min(1,800/side),c=document.createElement('canvas');c.width=c.height=Math.round(side*k);
+    c.getContext('2d').drawImage(vid,cx-side/2,cy-side/2,side,side,0,0,c.width,c.height);
+    const{buf,n}=await compileFrom(c,capProg);
+    if(n<70){capProg(PLAIN);mkBusy=false;return}
+    capProg('Đang khởi động…');await startMarker(buf);
+    $('cap').classList.remove('open');
+    toast('Đã bám. Giờ bạn đi vòng quanh, lại gần hay ra xa đều được, miễn vật vẫn nằm trong khung hình.');
+  }catch(err){console.error(err);capProg('Không bật được: '+(err&&err.message||err))}
+  mkBusy=false;
+};
+$('mkCancel').onclick=()=>$('mk').classList.remove('open');
+
+$('mkShot').onclick=()=>{askMotion();$('mkFile').click()};
+$('mkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)buildMarker(URL.createObjectURL(f))};
+$('mkDef').onclick=()=>{askMotion();buildMarker('target.jpg')};
+$('bNewMk').onclick=()=>{stopMarker();$('bMk').onclick()};
+$('sIn').oninput=e=>{$('sOut').textContent=(+e.target.value).toFixed(1).replace(/\.0$/,'')+'×'};
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('không đọc được ảnh'));i.src=src});
 async function buildMarker(src){
   if(mkBusy)return;mkBusy=true;
   try{
-    if(!camLive()){mkProg('Đang mở camera…');stopStream();if(!(await startCam()))throw new Error('không mở được camera')}
-    mkProg('Đang tải MindAR (khoảng 2 MB, lần đầu hơi lâu)…');
-    MIND=MIND||await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+    mkProg('Đang mở camera…');await ensureCam();await loadMind(mkProg);
     const i0=await loadImg(src),k=Math.min(1,1000/Math.max(i0.naturalWidth,i0.naturalHeight));
     const c=document.createElement('canvas');c.width=Math.round(i0.naturalWidth*k);c.height=Math.round(i0.naturalHeight*k);
     c.getContext('2d').drawImage(i0,0,0,c.width,c.height);
-    const img=await loadImg(c.toDataURL('image/jpeg',.92));
-    mkProg('Đang phân tích ảnh mẫu… 0%');
-    const comp=new MIND.Compiler();
-    await comp.compileImageTargets([img],p=>mkProg('Đang phân tích ảnh mẫu… '+Math.round(p)+'%'));
-    const buf=comp.exportData();
-    if(!camLive()){stopStream();if(!(await startCam()))throw new Error('camera bị tắt')}
-    mkProg('Đang khởi động nhận diện…');
-    await startMarker(buf);
+    const{buf,n}=await compileFrom(c,mkProg);
+    if(n<70){mkProg(PLAIN);mkBusy=false;return}
+    await ensureCam();mkProg('Đang khởi động…');await startMarker(buf);
     $('mk').classList.remove('open');
-    toast('Hướng camera vào ảnh mẫu. Khi nhận ra, thùng lửa sẽ hiện lên trên ảnh; đi vòng quanh, lại gần hay ra xa đều được.');
+    toast('Hướng camera vào vật đó. Khi nhận ra, thùng lửa sẽ hiện lên trên vật.');
   }catch(err){console.error(err);mkProg('Không bật được: '+(err&&err.message||err))}
   mkBusy=false;
 }
 async function startMarker(buf){
   if(arMode==='gyro')stopGyro();
+  if(!ori)addEventListener('deviceorientation',onOri);
   const vw=vid.videoWidth,vh=vid.videoHeight;vid.width=vw;vid.height=vh;
   ctrl=new MIND.Controller({inputWidth:vw,inputHeight:vh,maxTrack:1,onUpdate:d=>{
     if(d.type!=='updateMatrix'||arMode!=='marker')return;
-    if(d.worldMatrix){anchor.matrix.fromArray(d.worldMatrix).multiply(postM);anchor.matrixWorldNeedsUpdate=true;if(!world.visible){world.visible=true;$('scan').style.display='none'}}
-    else{world.visible=false;$('scan').style.display='block'}}});
+    if(d.worldMatrix){mm.fromArray(d.worldMatrix).multiply(postM);if(mkState!=='track'){mkState='track';world.visible=true;$('scan').style.display='none'}}
+    else if(ori&&mkState==='track'){devQuat(cq);lostPose.makeRotationFromQuaternion(cq).multiply(world.matrix);mkState='hold';
+      $('scan').textContent='Mất dấu, đang giữ tạm theo con quay. Hướng lại vào vật để bám chính xác.';$('scan').style.display='block'}
+    else{mkState='none';world.visible=false;$('scan').textContent='Hướng camera vào vật đã bám…';$('scan').style.display='block'}}});
   const{dimensions}=ctrl.addImageTargetsFromBuffer(buf);
   const[w,h]=dimensions[0];
   postM=new THREE.Matrix4().compose(new THREE.Vector3(w/2,h/2,0),new THREE.Quaternion(),new THREE.Vector3(w,w,w));
   await ctrl.dummyRun(vid);
-  arMode='marker';
-  anchor.add(world);world.rotation.set(PI/2,0,0);world.scale.setScalar(+$('sIn').value);world.visible=false;
-  stoneFloor.visible=false;fireLight.distance=0;
+  arMode='marker';mkState='none';upInit=false;
+  world.matrixAutoUpdate=false;world.visible=false;
+  stoneFloor.visible=false;floor.visible=false;sun.castShadow=false;blobB.visible=blobS.visible=true;fireLight.distance=0;
   cam.position.set(0,0,0);cam.quaternion.identity();cam.near=10;cam.far=1e5;fitMarkerCam();
-  $('scan').style.display='block';showARBtn();setPop(false);
+  $('scan').textContent='Hướng camera vào vật đã bám…';$('scan').style.display='block';showARBtn();setPop(false);
   ctrl.processVideo(vid);
+}
+function markerFrame(){
+  if(ori)devQuat(cq);
+  if(mkState==='track'){
+    const e=mm.elements;vX.set(e[0],e[1],e[2]);const w=vX.length();vX.normalize();vZ.set(e[8],e[9],e[10]).normalize();vP.set(e[12],e[13],e[14]);
+    if(ori){upT.set(0,1,0).applyQuaternion(cqi.copy(cq).invert());if(!upInit){upS.copy(upT);upInit=true}else upS.lerp(upT,.25).normalize()}
+    else upS.copy(vZ);
+    vY.copy(upS);vX.addScaledVector(vY,-vX.dot(vY));
+    if(vX.lengthSq()<1e-4){vX.copy(vZ).multiplyScalar(-1).addScaledVector(vY,vZ.dot(vY))}
+    vX.normalize();vZ.crossVectors(vX,vY);
+    basis.makeBasis(vX,vY,vZ);qq.setFromRotationMatrix(basis);
+    world.matrix.compose(vP,qq,vS.setScalar(w*+$('sIn').value));world.matrixWorldNeedsUpdate=true;
+  }else if(mkState==='hold'&&ori){
+    m1.makeRotationFromQuaternion(cqi.copy(cq).invert());world.matrix.multiplyMatrices(m1,lostPose);world.matrixWorldNeedsUpdate=true;
+  }
 }
 function fitMarkerCam(){const p=ctrl.getProjectionMatrix(),cw=innerWidth,ch=innerHeight,vw=vid.videoWidth,vh=vid.videoHeight,s=Math.max(cw/vw,ch/vh);
   cam.fov=2*Math.atan(ch/(vh*s)/p[5])*180/PI;cam.aspect=cw/ch;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
-function resetShadow(){const c=sun.shadow.camera;c.left=c.bottom=-3;c.right=c.top=3;c.near=.5;c.far=500;c.updateProjectionMatrix();shS=0}
 function stopMarker(){
   if(arMode!=='marker')return;
   try{ctrl.stopProcessVideo();ctrl.dispose()}catch(e){}
-  ctrl=null;arMode=null;
-  scene.add(world);world.rotation.set(0,0,0);world.scale.setScalar(1);world.visible=true;fireLight.distance=4;
-  cam.near=.03;cam.far=100;cam.fov=55;resize();placeCam();resetShadow();
+  ctrl=null;arMode=null;mkState='none';removeEventListener('deviceorientation',onOri);ori=null;
+  world.matrixAutoUpdate=true;world.position.set(0,0,0);world.rotation.set(0,0,0);world.scale.setScalar(1);world.updateMatrix();world.visible=true;
+  floor.visible=true;sun.castShadow=true;blobB.visible=blobS.visible=false;fireLight.distance=4;
+  cam.near=.03;cam.far=100;cam.fov=55;resize();placeCam();
   stoneFloor.visible=bg==='room';$('scan').style.display='none';showARBtn();
 }
 
@@ -531,6 +597,7 @@ resize();placeCam();showARBtn();
 const clk=new THREE.Clock(),v2=new THREE.Vector2();
 renderer.setAnimationLoop((time,frame)=>{const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
   if(arMode==='gyro')gyroFrame();
+  else if(arMode==='marker')markerFrame();
   else if(!arMode){const a=Math.min(1,dt*9);th+=(tTh-th)*a;ph+=(tPh-ph)*a;rad+=(tRad-rad)*a;placeCam()}
   if(arMode==='xr'&&frame)xrFrame(frame);
   heat*=Math.exp(-dt*.55);
@@ -540,7 +607,6 @@ renderer.setAnimationLoop((time,frame)=>{const dt=Math.min(clk.getDelta(),.05),t
   let pm=cam.projectionMatrix,hpx;
   if(renderer.xr.isPresenting){pm=renderer.xr.getCamera(cam).projectionMatrix;const bl=renderer.xr.getSession().renderState.baseLayer;hpx=bl?bl.framebufferHeight:innerHeight*2}
   else hpx=renderer.getDrawingBufferSize(v2).y;
-  if(arMode==='marker'&&world.visible){const s=barrel.matrixWorld.getMaxScaleOnAxis();if(Math.abs(s-shS)>s*.05){shS=s;const c=sun.shadow.camera;c.left=c.bottom=-3*s;c.right=c.top=3*s;c.near=.1*s;c.far=30*s;c.updateProjectionMatrix()}}
   const sc=hpx*pm.elements[5]/2*barrel.matrixWorld.getMaxScaleOnAxis();fire.m.uniforms.uScale.value=smoke.m.uniforms.uScale.value=sparks.m.uniforms.uScale.value=sc;
   upFire(t,dt);upFlights(t,dt);
   renderer.render(scene,cam)});
