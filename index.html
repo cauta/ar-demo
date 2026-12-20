@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Đốt vàng mã AR</title>
+<!-- World tracking: This product includes the XR Engine software developed by Niantic Spatial, Inc.
+Copyright © 2026 Niantic Spatial, Inc. All rights reserved.
+License: https://github.com/8thwall/engine/blob/main/LICENSE (software provided as-is, see the license's disclaimer of warranties) -->
 <meta name="claude:search" content="Cảnh 3D một thùng đốt vàng mã đang cháy với lửa, khói và tàn lửa bay, cạnh một xấp giấy vàng mã. Chạm vào xấp giấy để một tờ bay vòng vào thùng rồi cháy xém dần; chạm vào thùng để khơi lửa. Có thể đặt cảnh lên nền camera, ảnh tự chọn hoặc dùng chế độ AR theo con quay hồi chuyển hay WebXR.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -31,8 +34,12 @@ h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px 
 .seg{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:3px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .seg button{padding:0 12px;height:36px;border-radius:999px;font-size:13px}
 .seg button[aria-pressed=true]{background:var(--ice);color:var(--deep)}
-#bAR{height:34px;padding:0 14px;border-radius:999px;background:var(--hot);color:#fff;font-size:13px;box-shadow:0 6px 20px rgba(232,81,42,.4);display:none}
+#bAR{height:34px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--ink);font-size:13px;display:none}
 #arRow{display:flex;gap:6px}
+#bSlam{height:34px;padding:0 14px;border-radius:999px;background:var(--hot);color:#fff;font-size:13px;box-shadow:0 6px 20px rgba(232,81,42,.4)}
+#xrc{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
+#credit{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 70px);font-size:10px;opacity:.75;display:none;text-shadow:0 1px 4px #000}
+#credit a{color:inherit}
 #bMk{height:34px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:13px;display:none}
 #mk{position:fixed;left:0;right:0;bottom:0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);background:#1d110a;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(110%);transition:transform .25s ease;font-size:14px}
 #mk.open{transform:none}
@@ -79,6 +86,7 @@ h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px 
 <img id="bgImg" alt="">
 <video id="vid" playsinline muted autoplay></video>
 <canvas id="c" aria-label="Cảnh 3D thùng đốt vàng mã"></canvas>
+<canvas id="xrc" aria-label="Cảnh AR bám sàn"></canvas>
 <div id="ui">
 <header>
   <div><h1>Đốt vàng mã</h1><div id="sel">Chạm xấp giấy để thả vào thùng</div></div>
@@ -88,11 +96,12 @@ h1{font:700 20px/1.05 "Space Grotesk",sans-serif;margin:0;text-shadow:0 1px 8px 
       <button id="bPhoto" aria-pressed="false">Ảnh</button>
       <button id="bCam" aria-pressed="false">Camera</button>
     </div>
-    <div id="arRow"><button id="bMk">Bám vật</button><button id="bAR">Bật AR</button></div>
+    <div id="arRow"><button id="bSlam">Bám sàn</button><button id="bMk">Bám vật</button><button id="bAR">Bật AR</button></div>
   </div>
   <input id="file" type="file" accept="image/*" hidden>
 </header>
 <div id="toast" role="status"></div>
+<div id="credit">Bám sàn: 8th Wall Engine © 2026 Niantic Spatial, Inc. · <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">giấy phép</a></div>
 <div id="scan">Hướng camera vào vật đã bám…</div>
 <div id="cap">
   <div class="frame"></div>
@@ -336,7 +345,8 @@ function upFlights(t,dt){
 
 /* ---------- Chạm, kéo, xoay góc nhìn ---------- */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),tmp=new THREE.Vector3(),off=new THREE.Vector3();
-const setNdc=(x,y)=>{const r=cv.getBoundingClientRect();ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)};
+let xr=null;
+const setNdc=(x,y)=>{const sl=arMode==='slam'&&xr,r=(sl?$('xrc'):cv).getBoundingClientRect();ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ndc,sl?xr.camera:cam)};
 const hitObj=()=>{const h=ray.intersectObjects(objs.filter(o=>o.visible),true).find(h=>h.object.isMesh&&h.object!==glow);if(!h)return null;let o=h.object;while(o&&!o.userData.kind)o=o.parent;return o};
 const pick=(x,y)=>{setNdc(x,y);return hitObj()};
 const floorPt=(x,y)=>{setNdc(x,y);plane.constant=-floorY;return ray.ray.intersectPlane(plane,tmp)?tmp.clone():null};
@@ -372,6 +382,7 @@ function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=
 function setBg(m){
   if(arMode==='gyro'&&m!=='cam')stopGyro();
   if(arMode==='marker'&&m!=='cam')stopMarker();
+  if(arMode==='slam')stopSlam();
   bg=m;
   for(const[id,k]of[['bRoom','room'],['bPhoto','photo'],['bCam','cam']])$(id).setAttribute('aria-pressed',k===m);
   $('room').style.display=m==='room'?'block':'none';img.style.display=m==='photo'?'block':'none';vid.style.display=m==='cam'?'block':'none';
@@ -394,7 +405,7 @@ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported
 function showARBtn(){const b=$('bAR');b.textContent=arMode?'Thoát AR':xrOK?'AR bám sàn':'Xoay tại chỗ';b.classList.toggle('on',!!arMode);b.style.display=arMode||xrOK||bg==='cam'?'block':'none';
   $('orbitBtns').style.display=arMode?'none':'grid';$('calibBox').style.display=arMode?'block':'none';
   $('gyroOnly').style.display=arMode==='gyro'?'block':'none';$('bCenter').style.display=arMode==='gyro'?'block':'none';$('bReplace').style.display=arMode==='xr'?'block':'none';
-  $('bMk').style.display=arMode?'none':'block';$('sizeRow').style.display=arMode==='marker'?'grid':'none';$('bNewMk').style.display=arMode==='marker'?'block':'none'}
+  $('bMk').style.display=arMode?'none':'block';$('bSlam').style.display=arMode?'none':'block';$('bReplace').style.display=arMode==='xr'||arMode==='slam'?'block':'none';$('sizeRow').style.display=arMode==='marker'?'grid':'none';$('bNewMk').style.display=arMode==='marker'?'block':'none'}
 const setPop=o=>{$('pop').classList.toggle('open',o);$('bView').setAttribute('aria-expanded',o)};
 $('bView').onclick=()=>setPop(!$('pop').classList.contains('open'));
 $('vL').onclick=()=>tTh-=PI/6;$('vR').onclick=()=>tTh+=PI/6;
@@ -402,9 +413,9 @@ $('vU').onclick=()=>tPh=clamp(tPh-.2,.3,1.45);$('vD').onclick=()=>tPh=clamp(tPh+
 $('vIn').onclick=()=>tRad=clamp(tRad*.8,1.2,6);$('vOut').onclick=()=>tRad=clamp(tRad/.8,1.2,6);
 $('vReset').onclick=()=>{tTh=.2;tPh=1.1;tRad=2.5};
 setTimeout(()=>{const h=$('hint');if(h){h.style.opacity=0;setTimeout(()=>h.remove(),500)}},9000);
-$('bAR').onclick=()=>{if(arMode==='marker')stopMarker();else if(arMode==='xr')renderer.xr.getSession()?.end();else if(arMode)stopGyro();else if(xrOK)startXR();else startGyro()};
+$('bAR').onclick=()=>{if(arMode==='slam')stopSlam();else if(arMode==='marker')stopMarker();else if(arMode==='xr')renderer.xr.getSession()?.end();else if(arMode)stopGyro();else if(xrOK)startXR();else startGyro()};
 $('bCenter').onclick=()=>recenter();
-$('bReplace').onclick=()=>{placed=false;objs.forEach(o=>o.visible=false);toast('Chạm lên sàn để đặt lại thùng và xấp giấy.')};
+$('bReplace').onclick=()=>{if(arMode==='slam'){slamPlaced=false;world.visible=false;try{XR8.XrController.recenter()}catch(e){}toast('Chạm lên sàn để đặt lại thùng.');return}placed=false;objs.forEach(o=>o.visible=false);toast('Chạm lên sàn để đặt lại thùng và xấp giấy.')};
 
 /* Con quay (3DoF) */
 let ori=null,alpha0=null,camH=1.1;const CAMZ=1.9;
@@ -588,8 +599,70 @@ function stopMarker(){
   stoneFloor.visible=bg==='room';$('scan').style.display='none';showARBtn();
 }
 
+/* ---------- 8th Wall: bám sàn không cần vật mẫu (SLAM, chạy trên Safari iPhone) ---------- */
+let slamPlaced=false,slamLoading=false;const xrc=$('xrc'),hemiXR=new THREE.HemisphereLight(0xffe2c4,0x2a1a12,.6);
+function loadXR8(){return new Promise((res,rej)=>{
+  if(window.XR8)return res(window.XR8);
+  addEventListener('xrloaded',()=>res(window.XR8),{once:true});
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
+  sc.async=true;sc.crossOrigin='anonymous';sc.setAttribute('data-preload-chunks','slam');sc.onerror=()=>rej(new Error('không tải được 8th Wall'));document.head.appendChild(sc)})}
+const sizeXrc=()=>{const d=Math.min(devicePixelRatio,2);xrc.width=Math.round(innerWidth*d);xrc.height=Math.round(innerHeight*d)};
+$('bSlam').onclick=async()=>{
+  if(slamLoading)return;slamLoading=true;
+  const ps=[];for(const E of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(E&&typeof E.requestPermission==='function')ps.push(E.requestPermission().catch(()=>{}));
+  try{
+    if(arMode==='gyro')stopGyro();if(arMode==='marker')stopMarker();
+    toast('Đang tải bộ máy bám sàn (khoảng 6 MB, lần đầu hơi lâu)…');
+    await Promise.all(ps);
+    const X=await loadXR8();
+    if(X.loadChunk)await X.loadChunk('slam');
+    stopStream();vid.style.display=img.style.display='none';$('room').style.display='none';for(const id of['bRoom','bPhoto','bCam'])$(id).setAttribute('aria-pressed',false);
+    arMode='slam';slamPlaced=false;showARBtn();setPop(false);$('hint')?.remove();
+    cv.style.display='none';xrc.style.display='block';$('credit').style.display='block';sizeXrc();
+    if(X.clearCameraPipelineModules)X.clearCameraPipelineModules();
+    X.addCameraPipelineModules([X.GlTextureRenderer.pipelineModule(),X.Threejs.pipelineModule(),X.XrController.pipelineModule(),{
+      name:'vangma',
+      onStart:()=>{
+        xr=X.Threejs.xrScene();
+        xr.renderer.shadowMap.enabled=true;xr.renderer.shadowMap.type=THREE.PCFSoftShadowMap;xr.renderer.outputEncoding=THREE.sRGBEncoding;
+        xr.scene.add(hemiXR,world,aim);world.visible=false;stoneFloor.visible=false;
+        world.position.set(0,0,0);world.rotation.set(0,0,0);
+        xr.camera.position.set(0,+$('hIn').value||1.2,0);
+        X.XrController.updateCameraProjectionMatrix({origin:xr.camera.position,facing:xr.camera.quaternion});
+        toast('Lia điện thoại chậm sang hai bên vài giây để máy nhận mặt sàn. Khi thấy vòng tròn trắng trên sàn, chạm vào đó để đặt thùng.');
+      },
+      onException:e=>{console.warn(e);if(e&&e.type==='permission'){if(e.status==='denied'){toast('Cần cho phép camera và cảm biến chuyển động để bám sàn. Nếu lỡ từ chối, đóng tab rồi mở lại trang.');stopSlam()}return}toast('Bám sàn bị lỗi: '+(e&&(e.message||e.type)||e));stopSlam()},
+      onCameraStatusChange:({status})=>{if(status==='failed')toast('Không mở được camera cho chế độ bám sàn.')}
+    }]);
+    X.XrController.configure({scale:'responsive'});
+    X.run({canvas:xrc,allowedDevices:X.XrConfig.device().ANY});
+  }catch(err){console.error(err);toast('Không bật được bám sàn: '+(err&&err.message||err));if(arMode==='slam')stopSlam()}
+  slamLoading=false;
+};
+const xrUp=e=>{if(arMode!=='slam'||!xr)return;
+  if(!slamPlaced){if(!aim.visible)return;const p=aim.position,c=xr.camera.position;
+    world.position.set(p.x,p.y,p.z);world.rotation.set(0,Math.atan2(c.x-p.x,c.z-p.z),0);world.visible=true;slamPlaced=true;aim.visible=false;
+    toast('Đã đặt. Đi vòng quanh, lại gần, ra xa thử nhé. Chạm xấp giấy để đốt.');return}
+  tap(pick(e.clientX,e.clientY))};
+xrc.addEventListener('pointerup',xrUp);
+function slamFrame(){
+  if(!xr||slamPlaced)return;
+  setNdc(innerWidth/2,innerHeight*.55);plane.constant=0;
+  const hit=ray.ray.intersectPlane(plane,tmp);
+  if(hit){const c=xr.camera.position,dx=hit.x-c.x,dz=hit.z-c.z,d=Math.hypot(dx,dz);if(d>.01&&d<1.1){hit.x=c.x+dx/d*1.1;hit.z=c.z+dz/d*1.1}}
+  if(hit&&hit.distanceTo(xr.camera.position)<8){aim.position.copy(hit);aim.quaternion.identity();aim.visible=true}else aim.visible=false;
+}
+function stopSlam(){
+  if(arMode!=='slam')return;
+  try{XR8.stop();if(XR8.clearCameraPipelineModules)XR8.clearCameraPipelineModules()}catch(e){}
+  if(xr)xr.scene.remove(hemiXR,world,aim);xr=null;
+  scene.add(world,aim);aim.visible=false;world.position.set(0,0,0);world.rotation.set(0,0,0);world.visible=true;
+  arMode=null;xrc.style.display='none';cv.style.display='block';$('credit').style.display='none';
+  setBg('room');resize();placeCam();
+}
+
 function resize(){if(renderer.xr.isPresenting)return;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);if(arMode==='marker'&&ctrl){fitMarkerCam();return}cam.aspect=w/h;cam.updateProjectionMatrix()}
-addEventListener('resize',resize);
+addEventListener('resize',()=>{resize();if(arMode==='slam')sizeXrc()});
 
 /* ---------- Khởi động ---------- */
 barrel.position.set(.18,0,-.1);stack.position.set(-.36,0,.45);stack.rotation.y=.3;
@@ -605,8 +678,10 @@ renderer.setAnimationLoop((time,frame)=>{const dt=Math.min(clk.getDelta(),.05),t
   fireLight.intensity=(1.3+heat*.6)*fl;glowMat.opacity=(.55+heat*.15)*fl;
   outerMat.emissiveIntensity=(.85+heat*.25)*fl;innerMat.emissiveIntensity=(.9+heat*.3)*fl;coalMat.emissiveIntensity=(1+heat*.2)*(.85+.15*Math.sin(t*2.1));
   let pm=cam.projectionMatrix,hpx;
-  if(renderer.xr.isPresenting){pm=renderer.xr.getCamera(cam).projectionMatrix;const bl=renderer.xr.getSession().renderState.baseLayer;hpx=bl?bl.framebufferHeight:innerHeight*2}
+  if(arMode==='slam'&&xr){slamFrame();pm=xr.camera.projectionMatrix;hpx=xrc.height}
+  else if(renderer.xr.isPresenting){pm=renderer.xr.getCamera(cam).projectionMatrix;const bl=renderer.xr.getSession().renderState.baseLayer;hpx=bl?bl.framebufferHeight:innerHeight*2}
   else hpx=renderer.getDrawingBufferSize(v2).y;
+  if(arMode==='slam'){if(xr){const sc=hpx*pm.elements[5]/2*barrel.matrixWorld.getMaxScaleOnAxis();fire.m.uniforms.uScale.value=smoke.m.uniforms.uScale.value=sparks.m.uniforms.uScale.value=sc}upFire(t,dt);upFlights(t,dt);return}
   const sc=hpx*pm.elements[5]/2*barrel.matrixWorld.getMaxScaleOnAxis();fire.m.uniforms.uScale.value=smoke.m.uniforms.uScale.value=sparks.m.uniforms.uScale.value=sc;
   upFire(t,dt);upFlights(t,dt);
   renderer.render(scene,cam)});
