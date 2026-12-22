@@ -8,7 +8,7 @@ export const MAX = 24;
 export interface Choice { bo: BoLe | null; kieu: string; mon: Mon[]; ten: string; cho: VesselId }
 export interface Panel { el: HTMLElement; update(c: Choice): void }
 export const tongMon = (mon: Mon[]) => mon.reduce((a, x) => a + x.n, 0);
-export const anhMon = (id: ItemId) => `./img/mon-${id}.webp`;
+export const anhMon = (id: ItemId, mau?: Mau) => `./img/mon-${id}${mau && mau !== mauMacDinh(id) ? `-${mau}` : ''}.webp`;
 const NHOM: Nhom[] = ['Ngựa', 'Mũ, hia, áo', 'Tiền vàng', 'Đồ dùng', 'Khác'];
 
 export function panel(on: { kieu(id: string): void; mon(m: Mon[]): void; ten(s: string): void; cho(v: VesselId): void; ar(): void; hoa(): void }): Panel {
@@ -19,7 +19,7 @@ export function panel(on: { kieu(id: string): void; mon(m: Mon[]): void; ten(s: 
     const list = h('div.mon-ds'), kho = h('div'), noi = h('div.doan', { role: 'group', 'aria-label': 'Chỗ hóa' }), noiGhi = h('p.ghi'), tong = h('p.ghi');
     const change = (m: Mon[]) => { if (tongMon(m) > MAX) { toast(`Mỗi lần bày tối đa ${MAX} món để máy chạy mượt.`); return; } on.mon(m); draw(); };
     const row = (x: Mon, i: number) => { const it = item(x.id), set = (n: number) => change(n <= 0 ? c.mon.filter((_, j) => j !== i) : c.mon.map((y, j) => (j === i ? { ...y, n } : y)));
-      return h('div.mon', null, h('img', { src: anhMon(x.id), alt: '', width: 56, height: 56 }), h('div.mon-chu', null, h('b', null, it.ten), h('span', null, sizeText(x.id)),
+      return h('div.mon', null, h('img', { src: anhMon(x.id, x.mau), alt: '', width: 56, height: 56 }), h('div.mon-chu', null, h('b', null, it.ten), h('span', null, sizeText(x.id)),
         it.mau && it.mau.length > 1 ? h('label.mau', null, h('i', { style: `background:#${PALETTE[x.mau ?? it.mau[0]].hex.toString(16).padStart(6, '0')}` }), h('select', { 'aria-label': `Màu ${it.ten}`, onchange: (e: Event) => change(c.mon.map((y, j) => (j === i ? { ...y, mau: (e.target as HTMLSelectElement).value as Mau } : y))) }, it.mau.map((m) => h('option', { value: m, selected: m === (x.mau ?? it.mau![0]) }, PALETTE[m].ten)))) : null),
         h('div.buoc', null, h('button.tron.nhat', { type: 'button', 'aria-label': `Bớt ${it.ten}`, onclick: () => set(x.n - 1) }, icon('tru')), h('output', null, x.n), h('button.tron.nhat', { type: 'button', 'aria-label': `Thêm ${it.ten}`, onclick: () => set(x.n + 1) }, icon('cong')))); };
     const draw = () => {

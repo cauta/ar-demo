@@ -27,10 +27,10 @@ if (what === 'all' || what === 'bo') {
 }
 if (what === 'all' || what === 'mon') {
   const S = 160, { r, shot } = setup(S, S);
-  for (const id of Object.keys(ITEMS)) {
-    const m = modelOf(id, mauMacDinh(id), 'Người nhận'), s = new THREE.Scene(), u = burnUniforms(); s.add(new THREE.HemisphereLight(0xfff6e8, 0x8a7462, 1.5)); const d = new THREE.DirectionalLight(0xfff0dc, 2.4); d.position.set(-1, 2, 1.6); s.add(d);
+  for (const id of Object.keys(ITEMS)) for (const mau of ITEMS[id].mau ?? [undefined]) {
+    const m = modelOf(id, mau, 'Người nhận'), s = new THREE.Scene(), u = burnUniforms(); s.add(new THREE.HemisphereLight(0xfff6e8, 0x8a7462, 1.5)); const d = new THREE.DirectionalLight(0xfff0dc, 2.4); d.position.set(-1, 2, 1.6); s.add(d);
     for (const p of m.parts) s.add(new THREE.Mesh(p.geo, paperMaterial(p.mat, u)));
-    const c = new THREE.Vector3(0, m.size.y / 2, 0), R = m.size.length() / 2, cam = new THREE.PerspectiveCamera(24, 1, 0.01, 30), a = id === 'mia' ? 0.5 : 0.55, e = 0.36; cam.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(R / Math.sin(0.209) * 0.93).add(c); cam.lookAt(c); r.clear(); r.render(s, cam); save(`mon-${id}.webp`, shot(), 80);
+    const c = new THREE.Vector3(0, m.size.y / 2, 0), R = m.size.length() / 2, cam = new THREE.PerspectiveCamera(24, 1, 0.01, 30), a = id === 'mia' ? 0.5 : 0.55, e = 0.36; cam.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(R / Math.sin(0.209) * 0.93).add(c); cam.lookAt(c); r.clear(); r.render(s, cam); save(`mon-${id}${mau && mau !== mauMacDinh(id) ? `-${mau}` : ''}.webp`, shot(), 80);
   }
 }
 if (what === 'all' || what === 'icon') {

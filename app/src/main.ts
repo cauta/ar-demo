@@ -40,7 +40,7 @@ function ensure(): boolean {
   try { stage = new Stage(); view = new View3D(cv, stage); stage.setYard(true); stage.onProgress = () => { if (man === 'hoa') drawHoa(); }; stage.onAllDone = () => { if (man === 'hoa') drawXong(); }; view.onTap = (x, y) => tap(view!.hit(x, y)); view.onFrame = frame3d; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Máy vừa giải phóng bộ nhớ hình. Tải lại trang để xem tiếp.', 9000); }); return true; }
   catch (e) { console.warn(e); noGL = true; stage = null; view = null; sanKhau.classList.add('khong-gl'); return false; }
 }
-function setMan(m: Man) { man = m; sanKhau.dataset.man = m; nha.hidden = m !== 'chon'; sanKhau.hidden = m === 'chon'; document.documentElement.classList.toggle('khoa', m !== 'chon'); bang.el.hidden = m !== 'bay'; thanh.hidden = m === 'bay' || m === 'chon'; bDoi.hidden = !(m === 'hoa' && (slam || gyro)); bLoa.hidden = m !== 'hoa'; if (m !== 'dat') huong.hidden = true; }
+function setMan(m: Man) { man = m; sanKhau.dataset.man = m; nha.hidden = m !== 'chon'; sanKhau.hidden = m === 'chon'; document.documentElement.classList.toggle('khoa', m !== 'chon'); bang.el.hidden = m !== 'bay'; thanh.hidden = m === 'bay' || m === 'chon'; bDoi.hidden = !(m === 'hoa' && (slam || gyro)); bLoa.hidden = m !== 'hoa'; tenBar.hidden = m === 'bay'; if (m !== 'dat') huong.hidden = true; }
 function open(id: string) { if (location.hash !== `#/${id}`) history.pushState({}, '', `#/${id}`); route(); }
 function route() {
   const id = decodeURIComponent(location.hash.replace(/^#\/?/, '')); if (!id) { leaveAr(); view?.stop(); sound.quiet(); nha.replaceWith((nha = home(open))); setMan('chon'); scrollTo(0, y0); return; }
@@ -54,14 +54,14 @@ function back() { if (man === 'bay') { if (history.state) history.back(); else {
 const withName = (m: Mon[]): Mon[] => { const x = m.filter((q) => q.id !== 'soten'); return choice.ten && (!choice.bo || choice.bo.ten_nhan) ? [...x, { id: 'soten', n: 1 }] : x; };
 function setMon(m: Mon[]) { choice.mon = withName(m); choice.cho = chooseVessel(choice.mon); relay(); }
 function relay() {
-  bang.update(choice); tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; if (!stage || !view) { cv.style.backgroundImage = choice.bo ? `url(${anhBo(choice.bo.id, choice.kieu)})` : ''; return; }
+  bang.update(choice); tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; tenBar.hidden = man === 'bay'; if (!stage || !view) { cv.style.backgroundImage = choice.bo ? `url(${anhBo(choice.bo.id, choice.kieu)})` : ''; return; }
   stage.set(choice.mon, choice.cho, choice.ten); stage.setDusk(0); fitSafe(); view.frame(); view.wake(1500);
 }
 /** Chừa phần bảng dưới che khi căn khung hình. */
 function fitSafe() { if (!view) return; const e = man === 'bay' ? bang.el : thanh, H = innerHeight || 1, wide = innerWidth > 860; view.safe = { top: wide ? 0.1 : 0.09, bottom: wide ? 0.08 : Math.min(0.55, (e.offsetHeight + 12) / H), side: 0.035 }; }
 function goBay() { setMan('bay'); stage?.setYard(true); view?.start(); if (view) { view.lock = false; requestAnimationFrame(() => { fitSafe(); view?.resize(); view?.frame(true); }); } }
 function tap(o: Offering | null) {
-  if (!stage) return; if (man === 'bay') { const cur = stage.labelPoints()?.of; stage.select(o && o !== cur ? o : null); if (o && o !== cur) { tenBar.textContent = `${item(o.id).ten}: ${sizeText(o.id)}`; } else tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; view?.wake(); }
+  if (!stage) return; if (man === 'bay') { const cur = stage.labelPoints()?.of; stage.select(o && o !== cur ? o : null); tenBar.hidden = !(o && o !== cur); if (o) tenBar.textContent = `${item(o.id).ten}: ${sizeText(o.id)}`; view?.wake(); }
   else if (man === 'hoa' && o) { if (item(o.id).dot === false) { toast(o.id === 'mia' ? 'Mía làm gậy và đòn gánh cho ông bà, chỉ hơ qua lửa chứ không đốt.' : 'Gạo muối để rải khi hóa xong, không đốt.'); return; } stage.burn(o); }
 }
 const v = new THREE.Vector3();
@@ -79,7 +79,7 @@ function aim(cam: THREE.PerspectiveCamera) {
 const tyLe = h('input', { type: 'range', min: '40', max: '120', step: '5', value: '100', 'aria-label': 'Tỷ lệ', oninput: () => { setScale(+tyLe.value / 100); } }), tyLeSo = h('output', null, '100%');
 function setScale(s: number) { scale = Math.min(1.2, Math.max(0.4, s)); if (Math.abs(scale - 1) < 0.03) scale = 1; tyLe.value = String(Math.round(scale * 100)); tyLeSo.textContent = scale === 1 ? 'đúng cỡ thật' : `${Math.round(scale * 100)}%`; stage?.root.scale.setScalar(scale); if (stage) stage.shadowsDirty = true; if (man === 'dat') drawDat(); }
 async function goAr() {
-  if (busy || !ensure() || !stage || !view) { if (noGL) toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; } busy = true; const perm = askMotion(); sound.unlock(); stage.select(null); setMan('dat'); tin.textContent = 'Đang tải bộ bám sàn, khoảng 6 MB ở lần đầu…'; nut.replaceChildren(); turn = 0; fresh = true;
+  if (busy || !ensure() || !stage || !view) { if (noGL) toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; } busy = true; const perm = askMotion(); sound.unlock(); stage.select(null); tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; setMan('dat'); tin.textContent = 'Đang tải bộ bám sàn, khoảng 6 MB ở lần đầu…'; nut.replaceChildren(); turn = 0; fresh = true;
   try {
     view.stop(); stage.setYard(false); stage.setDusk(0); dusk = 0; sanKhau.style.setProperty('--toi', '0'); track = 'do'; stage.root.visible = false; const s = stage; sanKhau.classList.add('ar'); cv.hidden = true; arcv.hidden = false;
     slam = await startSlam({ canvas: arcv, scene: s.scene, perm, onStart: () => { credit.hidden = false; }, onTrack: (t) => { track = t; huong.hidden = !(man === 'dat' && t === 'do'); if (man === 'dat') drawDat(); else if (t === 'yeu') toast('Máy đang mất dấu sàn. Chĩa vào chỗ sáng, nhiều chi tiết.'); }, onFrame: (dt, cam) => { if (man === 'dat') { s.root.visible = track !== 'do'; if (track !== 'do') aim(cam); } s.tick(dt); sound.tick(dt, s.heat); }, onFail: (m, denied) => { slam = null; fall(m, denied); } }); if (man !== 'dat') { leaveAr(); } else { bindAr(slam.cam); drawDat(); }
@@ -102,7 +102,7 @@ function drawDat() {
 
 /* ---------- Hóa ---------- */
 function goHoa() {
-  if (!stage || !view) { toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; } stage.select(null); setMan('hoa'); if (!slam && !gyro) { stage.setYard(true); view.start(); }
+  if (!stage || !view) { toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; } stage.select(null); tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; setMan('hoa'); if (!slam && !gyro) { stage.setYard(true); view.start(); }
   const p = stage.progress; if (p.tong > 0 && p.daHoa === p.tong) drawXong(); else drawHoa(); requestAnimationFrame(() => { fitSafe(); if (!slam && !gyro) view?.frame(); });
 }
 function drawHoa() {

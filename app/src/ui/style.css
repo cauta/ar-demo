@@ -32,6 +32,8 @@ noscript{display:block;padding:24px}
 .the-so{position:absolute;left:22px;right:22px;bottom:18px;font-size:13px;font-weight:600;z-index:3}
 .the>img{margin-bottom:30px}
 .the:active img{transform:scale(1.02)}
+/* Từ thẻ thứ hai trên điện thoại: chữ bên trái, ảnh bên phải cho gọn */
+@media (max-width:699px){.ds>.the:not(:first-child):not(.tu-chon){min-height:196px;justify-content:flex-start}.ds>.the:not(:first-child) .the-chu{position:relative;z-index:1}.ds>.the:not(:first-child):not(.tu-chon) .the-chu{width:58%;padding:20px 0 48px 22px}.ds>.the:not(:first-child) h2{font-size:25px}.ds>.the:not(:first-child) .the-dip{font-size:13px;line-height:1.35}.ds>.the:not(:first-child) .the-mo{font-size:14px;line-height:1.4}.ds>.the:not(:first-child)>img{position:absolute;right:-14px;bottom:12px;width:62%;margin:0}}
 .tu-chon{--nen:var(--giay2);--muc:#2b1710;padding-bottom:22px}
 .hang-mon{display:flex;gap:2px;padding:10px 20px 0;justify-content:space-between}
 .the .hang-mon img{width:16%;aspect-ratio:1;margin:0}
