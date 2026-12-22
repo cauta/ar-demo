@@ -11,12 +11,13 @@ let gl: object | null = null, frames: FrameRequestCallback[] = [];
 
 beforeAll(async () => {
   const N = (await import(/* @vite-ignore */ '../tools/node-gl.mjs' as string).catch((e) => { console.warn('Bỏ phần WebGL:', String(e).slice(0, 200)); return null; })) as { makeGL(w: number, h: number): object | null; makeCanvas(w: number, h: number): HTMLCanvasElement } | null;
-  gl = N?.makeGL(390, 844) ?? null; if (N) env.canvas = N.makeCanvas;
+  // khung nhỏ cho nhanh
+  gl = N?.makeGL(98, 211) ?? null; if (gl) (gl as { canvas: object }).canvas = { width: 98, height: 211 }; if (N) env.canvas = N.makeCanvas;
   Object.assign(window, { innerWidth: 390, innerHeight: 844, scrollTo: () => {} }); HTMLCanvasElement.prototype.getContext = function (k: string) { return (k === 'webgl' ? gl : null) as never; } as never;
   // three tự tạo canvas phụ qua createElementNS: đưa cho nó canvas của @napi-rs
   const ns = document.createElementNS.bind(document); document.createElementNS = ((u: string, n: string) => (n === 'canvas' && N ? N.makeCanvas(1, 1) : ns(u, n))) as never;
   Object.defineProperty(HTMLCanvasElement, Symbol.hasInstance, { value: (x: { getContext?: unknown } | null) => typeof x?.getContext === 'function' });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', { get: () => 390 }); Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', { get: () => 844 });
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', { get: () => 98 }); Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', { get: () => 211 });
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', ''); }; HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
   vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f)); vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
   history.replaceState({}, '', '/?kiem-tra'); document.body.innerHTML = '<div id="app"></div>'; await import('../app/src/main.ts'); await nghi(20);
@@ -39,8 +40,18 @@ describe('đi hết một lượt', () => {
     let max = 0; for (let i = 0; i < 90 && s.progress.daHoa < 5; i++) { run(30); max = Math.max(max, s.fire.count); } expect(s.progress).toEqual({ tong: 5, daHoa: 5, dangChay: 0 }); expect(max).toBeGreaterThan(20); expect($('.tin').textContent).toContain('Lễ đã hóa xong');
     btn('Vẩy rượu')!.click(); run(10); expect($('.tin').textContent).toContain('đã trọn'); btn('Bày lại')!.click(); expect(s.progress).toEqual({ tong: 5, daHoa: 0, dangChay: 0 }); expect(btn('Hóa lần lượt')).toBeTruthy();
   });
+  it('bám sàn (8th Wall giả lập): chờ đo xong mới hiện, đặt đúng chỗ, hóa rồi thoát', async (c) => {
+    if (!gl) { c.skip(); return; } const s = hv().stage; let mod: Record<string, (x: unknown) => void> = {}; const log: string[] = [];
+    const cv = $<HTMLCanvasElement>('#arcv'); Object.assign(window, { XR8: { loadChunk: async (n: string) => { log.push(n); }, run: () => { log.push('run'); mod.onStart({ canvas: cv, canvasWidth: 98, canvasHeight: 211, GLctx: gl }); }, stop: () => log.push('stop'), addCameraPipelineModules: (m: { name?: string }[]) => { mod = m.find((x) => x.name === 'hoa-vang') as never; }, clearCameraPipelineModules: () => {}, GlTextureRenderer: { pipelineModule: () => ({}) }, XrController: { pipelineModule: () => ({}), configure: (o: { scale: string }) => log.push(o.scale), updateCameraProjectionMatrix: () => {} }, XrConfig: { device: () => ({ ANY: 'any' }) } } });
+    const { PerspectiveCamera, Quaternion, Euler } = await import('three'), P = new PerspectiveCamera(60, 780 / 1688, 0.01, 60), q = new Quaternion().setFromEuler(new Euler(-0.6, 0, 0)), frame = (n: number, status: string, reason = '') => { for (let i = 0; i < n; i++) { mod.onUpdate({ processCpuResult: { reality: { rotation: q, position: { x: 0, y: 1.4, z: 0 }, intrinsics: P.projectionMatrix.elements, trackingStatus: status, trackingReason: reason } } }); mod.onRender({}); } };
+    $<HTMLButtonElement>('[aria-label="Quay lại"]').click(); btn('Bày ra phòng bạn')!.click(); await nghi(60); expect(log).toEqual(['slam', 'absolute', 'run']);
+    frame(3, 'LIMITED', 'INITIALIZING'); expect(s.root.visible).toBe(false); expect($('.huong').hidden).toBe(false); expect(btn('Đặt ở đây')!.disabled).toBe(true);
+    frame(60, 'NORMAL'); expect(s.root.visible).toBe(true); expect($('.huong').hidden).toBe(true); const l = s.layout!, near = s.root.position.z + l.need.d / 2; expect(near).toBeLessThan(-0.7); expect(near).toBeGreaterThan(-3.3); expect(s.root.position.y).toBe(0); expect(s.root.scale.x).toBe(1); expect(Math.abs(Math.sin(s.root.rotation.y))).toBeLessThan(0.05);
+    btn('Đặt ở đây')!.click(); expect($('.san').dataset.man).toBe('hoa'); const z = s.root.position.z; btn('Hóa lần lượt')!.click(); frame(20, 'NORMAL'); expect(s.progress.dangChay).toBeGreaterThan(0); expect(s.root.position.z).toBe(z);
+    $<HTMLButtonElement>('[aria-label="Quay lại"]').click(); expect(log.at(-1)).toBe('stop'); expect($('.san').dataset.man).toBe('bay'); expect(s.root.position.z).toBe(0); expect(s.progress.dangChay).toBe(0); delete (window as { XR8?: unknown }).XR8;
+  });
   it('không mở được AR thì lùi về xem 3D và báo rõ', async (c) => {
     if (!gl) { c.skip(); return; } const add = document.head.append.bind(document.head); document.head.append = ((s: HTMLScriptElement) => { add(document.createComment('8w')); setTimeout(() => s.onerror?.(new Event('error') as never), 5); }) as never;
-    $<HTMLButtonElement>('[aria-label="Quay lại"]').click(); expect($('.san').dataset.man).toBe('bay'); btn('Bày ra phòng bạn')!.click(); expect($('.san').dataset.man).toBe('dat'); await nghi(80); expect($('.san').dataset.man).toBe('bay'); expect($('#toast').textContent).toContain('chế độ xem 3D');
+    expect($('.san').dataset.man).toBe('bay'); btn('Bày ra phòng bạn')!.click(); expect($('.san').dataset.man).toBe('dat'); await nghi(80); expect($('.san').dataset.man).toBe('bay'); expect($('#toast').textContent).toContain('chế độ xem 3D');
   });
 });

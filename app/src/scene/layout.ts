@@ -31,16 +31,23 @@ export function expand(mon: Mon[]): Placed[] {
   return out;
 }
 
+/** Trong nhóm mũ: mũ bà đứng giữa hai mũ ông. */
+function couple(g: Placed[]): Placed[] {
+  const ba = g.filter((p) => p.id === 'muba'), ong = g.filter((p) => p.id === 'muong'); if (!ba.length || !ong.length) return g;
+  const h = Math.ceil(ong.length / 2); return [...ong.slice(0, h), ...ba, ...ong.slice(h)];
+}
+
 export function arrange(mon: Mon[], vessel: VesselId = chooseVessel(mon)): Layout {
   const all = expand(mon), long = all.filter((p) => p.w > 1), side = all.filter((p) => !long.includes(p) && (p.h > 0.55 || p.d > 0.75)), rest = all.filter((p) => !side.includes(p) && !long.includes(p));
-  const tall = (p: Placed) => (p.h > 0.36 ? 3 : p.h > 0.15 ? 2 : p.h > 0.08 ? 1 : 0), kind = (p: Placed) => `${tall(p)}${item(p.id).nhom}`;
+  const tall = (p: Placed) => (p.h > 0.36 ? 3 : p.h > 0.15 ? 2 : p.h > 0.08 ? 1 : 0), loai = (p: Placed) => (p.id === 'muong' || p.id === 'muba' ? 'mu' : p.id === 'aonam' || p.id === 'aonu' ? 'aodai' : p.id === 'hainam' || p.id === 'hainu' ? 'hai' : p.id), kind = (p: Placed) => `${tall(p)}${loai(p)}`;
   const sideW = side.reduce((s, p) => s + p.w + GAP, 0), area = rest.reduce((s, p) => s + (p.w + GAP) * (p.d + GAP), 0);
   const widest = Math.max(0.2, ...rest.map((p) => p.w)), target = Math.min(Math.max(widest, Math.sqrt(area) * 1.75, 0.6), Math.max(widest, MAXW - sideW));
   // Gom nhóm cùng loại, cùng bậc cao thấp; nhóm cao đứng sau. Nhóm nào vừa hàng đang xếp thì đứng chung, không thì xuống hàng
-  const groups = new Map<string, Placed[]>(); for (const p of [...rest].sort((a, b) => tall(b) - tall(a) || item(a.id).nhom.localeCompare(item(b.id).nhom) || b.h - a.h || a.id.localeCompare(b.id) || a.key.localeCompare(b.key))) { const k = kind(p); (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
+  const byKind = new Map<string, Placed[]>(); for (const p of rest) { const k = kind(p); byKind.set(k, [...(byKind.get(k) ?? []), p]); }
+  const top = (g: Placed[]) => Math.max(...g.map((p) => p.h)), groups = [...byKind.entries()].sort(([ka, a], [kb, b]) => tall(b[0]) - tall(a[0]) || top(b) - top(a) || ka.localeCompare(kb)).map(([, g]) => couple(g));
   const rows: Placed[][] = []; let row: Placed[] = [], w = 0;
   const flush = () => { if (row.length) rows.push(row); row = []; w = 0; };
-  for (const g of groups.values()) {
+  for (const g of groups) {
     const len = g.reduce((s, p) => s + p.w + GAP, 0);
     if (row.length && (w + len > target + GAP + 1e-6 && (len <= target + GAP || w > target * 0.6) || tall(row[0]) - tall(g[0]) > 1)) flush();
     // Nhóm quá dài thì chia đều các hàng
@@ -49,7 +56,7 @@ export function arrange(mon: Mon[], vessel: VesselId = chooseVessel(mon)): Layou
   }
   flush();
   // Trong một hàng: nhóm cao nhất đứng giữa, các nhóm khác chia hai bên
-  const mid = (r: Placed[]) => { const gs: Placed[][] = []; for (const p of r) { const l = gs.at(-1); if (l && l[0].id === p.id) l.push(p); else gs.push([p]); } gs.sort((a, b) => b[0].h - a[0].h); const o: Placed[][] = []; gs.forEach((g, i) => (i % 2 ? o.push(g) : o.unshift(g))); return o.flat(); };
+  const mid = (r: Placed[]) => { const gs: Placed[][] = []; for (const p of r) { const l = gs.at(-1); if (l && loai(l[0]) === loai(p)) l.push(p); else gs.push([p]); } gs.sort((a, b) => b[0].h - a[0].h); const o: Placed[][] = []; gs.forEach((g, i) => (i % 2 ? o.push(g) : o.unshift(g))); return o.flat(); };
   let z = 0, W = 0;
   for (const r0 of rows) {
     const r = mid(r0), depth = Math.max(...r.map((p) => p.d)), sum = r.reduce((s, p) => s + p.w, 0);

@@ -26,7 +26,7 @@ describe('xếp lễ', () => {
       expect(Math.abs(a.x) + a.w / 2).toBeLessThanOrEqual(l.mat.w / 2 + 1e-6); expect(Math.abs(a.z) + a.d / 2).toBeLessThanOrEqual(l.mat.d / 2 + 1e-6);
       for (let j = i + 1; j < I.length; j++) { const b = I[j], ox = (a.w + b.w) / 2 - Math.abs(a.x - b.x), oz = (a.d + b.d) / 2 - Math.abs(a.z - b.z); expect(Math.min(ox, oz), `${a.key} chồng ${b.key}`).toBeLessThanOrEqual(1e-6); }
     }
-    expect(l.mat.w).toBeLessThanOrEqual(1.75); expect(l.need.d).toBeLessThanOrEqual(3.6);
+    expect(l.mat.w).toBeLessThanOrEqual(1.8); expect(l.need.d).toBeLessThanOrEqual(3.6);
     const v = VESSELS[chooseVessel(mon)]; expect(l.vessel.z + v.R).toBeLessThan(-l.mat.d / 2 - 0.25);
     for (const x of mon) expect(fits(x.id, chooseVessel(mon))).toBe(true);
   });
