@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Trùng tên repo, để khi nối repo trong bảng điều khiển Cloudflare không phải sửa gì
+  "name": "ar-demo",
+  "compatibility_date": "2026-12-17",
+  // Chỉ có tệp tĩnh, không cần mã chạy trên máy chủ
+  "assets": { "directory": "./dist" },
+  // `wrangler deploy` và `wrangler dev` tự dựng dist/ trước, nên không cần đặt "Build command"
+  "build": { "command": "npm run build", "watch_dir": "app" },
+  "workers_dev": true,
+  "preview_urls": true
+}
