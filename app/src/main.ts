@@ -58,7 +58,7 @@ function relay() {
   stage.set(choice.mon, choice.cho, choice.ten); stage.setDusk(0); fitSafe(); view.frame(); view.wake(1500);
 }
 /** Chừa phần bảng dưới che khi căn khung hình. */
-function fitSafe() { if (!view) return; const e = man === 'bay' ? bang.el : thanh, H = innerHeight || 1, wide = innerWidth > 860; view.safe = { top: wide ? 0.1 : 0.09, bottom: wide ? 0.08 : Math.min(0.55, (e.offsetHeight + 12) / H), side: 0.035 }; }
+function fitSafe() { if (!view) return; const e = man === 'bay' ? bang.el : thanh, H = innerHeight || 1, wide = innerWidth > 860; view.safe = { top: wide ? 0.1 : 0.09, bottom: wide ? 0.08 : Math.min(0.55, (e.offsetHeight + 12) / H), side: man === 'hoa' && !wide ? -0.05 : 0.035 }; }
 function goBay() { setMan('bay'); stage?.setYard(true); view?.start(); if (view) { view.lock = false; requestAnimationFrame(() => { fitSafe(); view?.resize(); view?.frame(true); }); } }
 function tap(o: Offering | null) {
   if (!stage) return; if (man === 'bay') { const cur = stage.labelPoints()?.of; stage.select(o && o !== cur ? o : null); tenBar.hidden = !(o && o !== cur); if (o) tenBar.textContent = `${item(o.id).ten}: ${sizeText(o.id)}`; view?.wake(); }
@@ -106,7 +106,7 @@ function goHoa() {
   const p = stage.progress; if (p.tong > 0 && p.daHoa === p.tong) drawXong(); else drawHoa(); requestAnimationFrame(() => { fitSafe(); if (!slam && !gyro) view?.frame(); });
 }
 function drawHoa() {
-  if (!stage || man !== 'hoa') return; const p = stage.progress; if (p.tong > 0 && p.daHoa === p.tong) return; const run = stage.running, start = p.daHoa + p.dangChay === 0; tin.textContent = start ? `Chạm vào một món để hóa riêng. ${choice.bo?.nhac ?? ''}` : `Đã hóa ${p.daHoa} trên ${p.tong} món`; vach.style.transform = `scaleX(${p.tong ? p.daHoa / p.tong : 0})`;
+  if (!stage || man !== 'hoa') return; const p = stage.progress; if (p.tong > 0 && p.daHoa === p.tong) return; const run = stage.running, start = p.daHoa + p.dangChay === 0; tin.textContent = start ? `Chạm vào một món để hóa riêng. ${choice.bo?.nhac ?? ''}` : p.daHoa ? `Đã hóa ${p.daHoa} trên ${p.tong} món` : 'Đang hóa món đầu tiên'; vach.style.transform = `scaleX(${p.tong ? p.daHoa / p.tong : 0})`;
   nut.replaceChildren(tienTrinh, h('button.chinh', { type: 'button', onclick: () => { sound.unlock(); if (stage!.running) stage!.pause(); else stage!.burnAll(); drawHoa(); view?.wake(); } }, icon('lua'), run ? 'Tạm dừng' : start ? 'Hóa lần lượt' : 'Hóa tiếp')); tienTrinh.hidden = start;
 }
 function drawXong() {

@@ -28,12 +28,12 @@ const run = (n: number) => { for (let i = 0; i < n; i++) { const f = frames; fra
 describe('đi hết một lượt', () => {
   it('màn chọn có bảy bộ và phần tự chọn, bộ sắp tới đứng đầu', () => { expect(all('.the').length).toBe(8); expect(all('.the h2').map((x) => x.textContent)).toContain('Lễ tạ đất'); expect($('.the-dip').textContent).toMatch(/Còn \d+ ngày|Hôm nay|Ngày mai/); });
   it('mở bộ ông Táo, đổi kiểu miền', async () => {
-    (all('.the').find((x) => x.textContent!.includes('Táo')) as HTMLElement).click(); expect($('.bang h2').textContent).toBe('Tiễn ông Công ông Táo'); expect($('.bang .so').textContent).toMatch(/^15 món · chỗ trống 1,[678] × 2,\d m · thùng hóa vàng Ø50 cm$/);
+    (all('.the').find((x) => x.textContent!.includes('Táo')) as HTMLElement).click(); expect($('.bang h2').textContent).toBe('Tiễn ông Công ông Táo'); expect($('.bang .so').textContent).toMatch(/^15 món · chỗ trống 1,[678] × 2,\d m · thùng Ø50 cm$/);
     btn('Miền Trung')!.click(); expect($('.bang .so').textContent).toMatch(/^5 món/); expect($('.nha')).toHaveProperty('hidden', true);
   });
   it('sửa món: thêm ngựa một mét thì chuyển sang bồn gạch', () => {
     btn('Thêm bớt món, đổi màu, chỗ hóa')!.click(); (all('.kho-luoi button').find((b) => b.textContent === 'Ngựa giấy 1 m') as HTMLElement).click(); expect($('.bang .so').textContent).toMatch(/^6 món.*bồn gạch/); expect(all('.ghi').map((x) => x.textContent).join()).toContain('không lọt miệng thùng'); expect((all('dialog .doan button')[0] as HTMLButtonElement).disabled).toBe(true);
-    const row = all('.mon').find((x) => x.textContent!.includes('Ngựa giấy 1 m'))!; (row.querySelector('[aria-label^="Bớt"]') as HTMLElement).click(); expect($('.bang .so').textContent).toMatch(/^5 món.*thùng/); $<HTMLButtonElement>('dialog [aria-label="Đóng"]').click();
+    const row = all('.mon').find((x) => x.textContent!.includes('Ngựa giấy 1 m'))!; (row.querySelector('[aria-label^="Bớt"]') as HTMLElement).click(); expect($('.bang .so').textContent).toMatch(/^5 món.*thùng Ø50/); $<HTMLButtonElement>('dialog [aria-label="Đóng"]').click();
   });
   it('hóa hết bộ, kết lễ rồi bày lại', async (c) => {
     if (!gl) { c.skip(); return; } const s = hv().stage; expect(s.offerings.length).toBe(5); btn('Hóa tại đây')!.click(); expect($('.san').dataset.man).toBe('hoa'); run(3); btn('Hóa lần lượt')!.click(); run(60); expect(s.progress.dangChay + s.progress.daHoa).toBeGreaterThan(0); expect(btn('Tạm dừng')).toBeTruthy();

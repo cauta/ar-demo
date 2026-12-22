@@ -9,8 +9,8 @@ import type { Mon } from '../data/sets.ts';
 export interface Placed { key: string; id: ItemId; mau?: Mau; x: number; z: number; w: number; h: number; d: number }
 export type VesselId = 'thung' | 'bon';
 export const VESSELS = {
-  thung: { ten: 'Thùng hóa vàng', mo: 'Ø50, cao 60 cm', ngan: 'Ø50 cm', r: 0.23, R: 0.25, h: 0.6 },
-  bon: { ten: 'Bồn gạch', mo: 'Ø1,4 m, cao 14 cm', ngan: 'Ø1,4 m', r: 0.6, R: 0.7, h: 0.14 },
+  thung: { ten: 'Thùng hóa vàng', mo: 'Ø50, cao 60 cm', ngan: 'thùng Ø50 cm', r: 0.23, R: 0.25, h: 0.6 },
+  bon: { ten: 'Bồn gạch', mo: 'Ø1,4 m, cao 14 cm', ngan: 'bồn gạch Ø1,4 m', r: 0.6, R: 0.7, h: 0.14 },
 } as const;
 export interface Layout { items: Placed[]; mat: { w: number; d: number }; vessel: { x: number; z: number }; need: { w: number; d: number }; center: { x: number; z: number } }
 

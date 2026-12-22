@@ -36,7 +36,7 @@ export function panel(on: { kieu(id: string): void; mon(m: Mon[]): void; ten(s: 
   return { el, update(x) {
     c = x; const v = x.bo?.bienThe.find((b) => b.id === x.kieu), l = arrange(x.mon, x.cho); ten.textContent = x.bo?.ten ?? 'Bộ tự chọn'; mo.textContent = v?.mo || x.bo?.mo || 'Mở phần bên dưới để thêm món vào chiếu.';
     kieu.hidden = !x.bo || x.bo.bienThe.length < 2; kieu.replaceChildren(...(x.bo?.bienThe ?? []).map((b) => h('button', { type: 'button', 'aria-pressed': String(b.id === x.kieu), onclick: () => on.kieu(b.id) }, b.ten)));
-    so.textContent = `${tongMon(x.mon)} món · chỗ trống ${mm(l.need.w)} × ${mm(l.need.d)} m · ${VESSELS[x.cho].ten.toLowerCase()} ${VESSELS[x.cho].ngan}`;
+    so.textContent = `${tongMon(x.mon)} món · chỗ trống ${mm(l.need.w)} × ${mm(l.need.d)} m · ${VESSELS[x.cho].ngan}`;
     for (const b of el.querySelectorAll<HTMLButtonElement>('.nut-hang button')) b.disabled = x.mon.length === 0;
   } };
 }
