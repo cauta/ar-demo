@@ -1,0 +1,31 @@
+{
+  "name": "hoa-vang-ar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "vite app",
+    "build": "tsc --noEmit && vite build app",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "check": "npm run test && wrangler deploy --dry-run",
+    "gl": "npm install --no-save gl@8.1.6",
+    "thumbs": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node tools/thumbs.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/phudu": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "three": "0.162.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/three": "0.162.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

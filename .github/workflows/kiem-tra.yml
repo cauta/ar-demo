@@ -1,0 +1,17 @@
+name: Kiểm tra
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run gl # WebGL ngoài trình duyệt, chỉ để chạy thử cảnh 3D
+      - run: xvfb-run -a -s "-ac -screen 0 1280x1024x24" npm test
+      - run: npx wrangler deploy --dry-run
