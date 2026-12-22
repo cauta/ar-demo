@@ -113,6 +113,14 @@ noscript{display:block;padding:24px}
 .buoc{display:flex;align-items:center}
 .buoc output{min-width:26px;text-align:center;font-weight:600}
 .ten input{width:100%;min-height:48px;padding:8px 12px;border:1.5px solid var(--ke);border-radius:4px;background:#fffaf0;font-size:16px}
+.quyen{list-style:none;padding:0;margin:14px 0 4px}
+.quyen li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--ke)}
+.quyen b{font-weight:600}
+.quyen span{color:var(--muc2)}
+.quyen [data-tt=duoc] span{color:#1f6b36;font-weight:600}
+.quyen [data-tt=hong] span{color:var(--son);font-weight:600}
+.tam .nut-hang{margin-top:16px}
+.huong .chu{display:block;margin:0 auto}
 .kho h4{font-size:14px;font-weight:600;color:var(--muc2);margin:14px 0 6px}
 .kho-luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .kho-luoi button{display:flex;flex-direction:column;align-items:center;padding:6px 4px 8px;font-size:13px;line-height:1.25;border-radius:4px;background:rgba(43,23,16,.05)}

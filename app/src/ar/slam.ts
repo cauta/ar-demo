@@ -20,17 +20,14 @@ function load(): Promise<XR8T> {
   if (window.XR8) return Promise.resolve(window.XR8);
   return (loading ??= new Promise<XR8T>((ok, no) => { const t = setTimeout(() => no(new Error('quá lâu')), 45000), s = document.createElement('script'); addEventListener('xrloaded', () => { clearTimeout(t); ok(window.XR8!); }, { once: true }); s.src = SRC; s.async = true; s.crossOrigin = 'anonymous'; s.setAttribute('data-preload-chunks', 'slam'); s.onerror = () => { clearTimeout(t); s.remove(); no(new Error('không tải được')); }; document.head.append(s); }).catch((e) => { loading = null; throw e; }));
 }
-/** Phải gọi ngay trong lần chạm, trước mọi await: iPhone chỉ hỏi quyền cảm biến lúc đó. */
-export function askMotion(): Promise<unknown> { const q: Promise<unknown>[] = []; for (const E of [window.DeviceMotionEvent, window.DeviceOrientationEvent] as unknown as { requestPermission?(): Promise<string> }[]) if (typeof E?.requestPermission === 'function') q.push(E.requestPermission().catch(() => 'denied')); return Promise.all(q); }
-
 export type Track = 'do' | 'tot' | 'yeu';
 export interface Slam { cam: THREE.PerspectiveCamera; stop(): void }
 /**
  * tyLe 'absolute': máy tự đo ra mét thật, cần người dùng đưa điện thoại ra xa, lại gần sàn vài lần.
  * tyLe 'responsive': coi điện thoại đang ở cao 1,4 m, bám được ngay nhưng cỡ chỉ gần đúng.
  */
-export async function startSlam(o: { canvas: HTMLCanvasElement; scene: THREE.Scene; tyLe: 'absolute' | 'responsive'; perm: Promise<unknown>; onStart(): void; onFrame(dt: number, cam: THREE.PerspectiveCamera): void; onTrack(t: Track): void; onFail(msg: string, denied: boolean): void }): Promise<Slam> {
-  const [X] = await Promise.all([load(), o.perm]); if (X.loadChunk) await X.loadChunk('slam');
+export async function startSlam(o: { canvas: HTMLCanvasElement; scene: THREE.Scene; tyLe: 'absolute' | 'responsive'; onStart(): void; onFrame(dt: number, cam: THREE.PerspectiveCamera): void; onTrack(t: Track): void; onFail(msg: string, denied: boolean): void }): Promise<Slam> {
+  const X = await load(); if (X.loadChunk) await X.loadChunk('slam');
   const cam = new THREE.PerspectiveCamera(60, 1, 0.01, 60), size = () => { const d = Math.min(devicePixelRatio || 1, 2); o.canvas.width = Math.round(innerWidth * d); o.canvas.height = Math.round(innerHeight * d); }; let r: THREE.WebGLRenderer | null = null, last = 0, track: Track | null = null, dead = false;
   size(); addEventListener('resize', size); X.clearCameraPipelineModules?.();
   const stop = () => { if (dead) return; dead = true; removeEventListener('resize', size); try { X.stop(); X.clearCameraPipelineModules?.(); } catch { /* máy đã tự dừng */ } r?.dispose(); r = null; };

@@ -54,4 +54,13 @@ describe('đi hết một lượt', () => {
     if (!gl) { c.skip(); return; } const add = document.head.append.bind(document.head); document.head.append = ((s: HTMLScriptElement) => { add(document.createComment('8w')); setTimeout(() => s.onerror?.(new Event('error') as never), 5); }) as never;
     expect($('.san').dataset.man).toBe('bay'); btn('Bày ra phòng bạn')!.click(); expect($('.san').dataset.man).toBe('dat'); await nghi(80); expect($('.san').dataset.man).toBe('bay'); expect($('#toast').textContent).toContain('chế độ xem 3D');
   });
+  it('iPhone: có bước cho phép con quay, bị từ chối thì nói rõ, được phép mới vào', async (c) => {
+    if (!gl) { c.skip(); return; } let tra = 'denied', hoi = 0; const E = class extends Event { static requestPermission() { hoi++; return Promise.resolve(tra); } }; Object.assign(window, { DeviceOrientationEvent: E, DeviceMotionEvent: E });
+    const cam = { getTracks: () => [{ stop() {} }] }; Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => cam } }); HTMLMediaElement.prototype.play = async () => {};
+    btn('Bày ra phòng bạn')!.click(); expect($('dialog h2').textContent).toBe('Cho phép cảm biến'); expect($('.san').dataset.man).toBe('bay'); expect(hoi).toBe(0);
+    btn('Cho phép và bày lễ')!.click(); expect(hoi).toBe(2); /* gọi ngay trong lần chạm */ await nghi(10); expect($('.quyen li').textContent).toContain('bị từ chối'); expect($('dialog .ghi').textContent).toContain('Đóng hẳn trình duyệt'); expect($('.san').dataset.man).toBe('bay');
+    tra = 'granted'; btn('Đứng yên, chỉ dùng con quay')!.click(); await nghi(10); expect($('.quyen li').textContent).toContain('đang chờ tín hiệu'); const tin = (b: number) => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { alpha: 10, beta: b, gamma: 0 })); tin(60); await nghi(20);
+    expect(document.querySelector('dialog')).toBeNull(); expect($('.san').dataset.man).toBe('dat'); const v = hv().view, x0 = v.cam.quaternion.x; for (let i = 0; i < 12; i++) { tin(40); run(1); } expect(v.lock).toBe(true); expect(Math.abs(v.cam.quaternion.x - x0)).toBeGreaterThan(0.05); expect(btn('Đặt ở đây')!.disabled).toBe(false);
+    $<HTMLButtonElement>('[aria-label="Quay lại"]').click(); expect($('.san').dataset.man).toBe('bay'); expect(v.lock).toBe(false);
+  });
 });

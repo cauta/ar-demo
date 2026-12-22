@@ -11,12 +11,14 @@ export class View3D {
   safe = { top: 0.1, bottom: 0.36, side: 0.04 };
   /** việc riêng của màn hình trong mỗi khung hình */
   onFrame: (dt: number) => void = () => {}; onTap: (x: number, y: number) => void = () => {};
+  /** kéo và chụm khi con quay đang lái máy ảnh */
+  onDrag: (dx: number) => void = () => {}; onPinch: (s: number) => void = () => {};
   /** trong chế độ con quay, máy ảnh do cảm biến lái */
   lock = false;
   constructor(canvas: HTMLCanvasElement, stage: Stage) {
     this.canvas = canvas; this.stage = stage; this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); setupRenderer(this.r); this.r.setClearColor(0, 0); this.pose = { target: new THREE.Vector3(), az: 0.2, el: 0.6, dist: 4 }; this.goal = { ...this.pose, target: new THREE.Vector3() };
     const c = THREE.MathUtils.clamp;
-    this.stopG = gestures(canvas, { tap: (x, y) => this.onTap(x, y), drag: (dx, dy) => { if (this.lock) return; this.touched = true; this.goal.az -= dx * 0.0065; this.goal.el = c(this.goal.el + dy * 0.005, 0.12, 1.45); this.wake(); }, pinch: (s, t, dx, dy) => { if (this.lock) return; this.touched = true; const G = this.goal; G.dist = c(G.dist / s, 0.7, 9); G.az -= t * 0.8; const k = G.dist * 0.0011, r = new THREE.Vector3(Math.cos(G.az), 0, -Math.sin(G.az)), f = new THREE.Vector3(-Math.sin(G.az), 0, -Math.cos(G.az)); G.target.addScaledVector(r, -dx * k).addScaledVector(f, dy * k); G.target.x = c(G.target.x, -1.6, 1.6); G.target.z = c(G.target.z, -2, 2); this.wake(); }, wheel: (d) => { if (this.lock) return; this.touched = true; this.goal.dist = c(this.goal.dist * Math.exp(d * 0.001), 0.7, 9); this.wake(); } });
+    this.stopG = gestures(canvas, { tap: (x, y) => this.onTap(x, y), drag: (dx, dy) => { if (this.lock) { this.onDrag(dx); return; } this.touched = true; this.goal.az -= dx * 0.0065; this.goal.el = c(this.goal.el + dy * 0.005, 0.12, 1.45); this.wake(); }, pinch: (s, t, dx, dy) => { if (this.lock) { this.onPinch(s); return; } this.touched = true; const G = this.goal; G.dist = c(G.dist / s, 0.7, 9); G.az -= t * 0.8; const k = G.dist * 0.0011, r = new THREE.Vector3(Math.cos(G.az), 0, -Math.sin(G.az)), f = new THREE.Vector3(-Math.sin(G.az), 0, -Math.cos(G.az)); G.target.addScaledVector(r, -dx * k).addScaledVector(f, dy * k); G.target.x = c(G.target.x, -1.6, 1.6); G.target.z = c(G.target.z, -2, 2); this.wake(); }, wheel: (d) => { if (this.lock) return; this.touched = true; this.goal.dist = c(this.goal.dist * Math.exp(d * 0.001), 0.7, 9); this.wake(); } });
     this.resize();
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (!this.touched) this.frame(); this.wake(); }

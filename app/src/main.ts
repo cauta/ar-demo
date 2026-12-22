@@ -11,8 +11,10 @@ import { SETS, monCua, type Mon } from './data/sets.ts';
 import { chooseVessel } from './scene/layout.ts';
 import { Stage } from './scene/stage.ts';
 import { View3D } from './ar/view3d.ts';
-import { askMotion, startSlam, type Slam, type Track } from './ar/slam.ts';
+import { startSlam, type Slam, type Track } from './ar/slam.ts';
 import { startGyro, type Gyro } from './ar/gyro.ts';
+import { askMotion, canHoi } from './ar/quyen.ts';
+import { buocQuyen } from './ui/quyen.ts';
 import { gestures } from './ar/gestures.ts';
 import { FireSound } from './fx/audio.ts';
 import type { Offering } from './fx/burn.ts';
@@ -27,17 +29,17 @@ const choice: Choice = { bo: null, kieu: '', mon: [], ten: store.get(), cho: 'th
 /* ---------- Khung màn hình ---------- */
 const nhan = [0, 1, 2].map(() => h('span.do-nhan')), nhanBox = h('div.do', { 'aria-hidden': 'true' }, nhan);
 const tenBar = h('p.hud-ten'), bBack = h('button.tron', { type: 'button', 'aria-label': 'Quay lại', onclick: back }, icon('lui')), bLoa = h('button.tron', { type: 'button', 'aria-label': 'Tắt tiếng lửa', onclick: () => { const on = sound.toggle(); bLoa.replaceChildren(icon(on ? 'loa' : 'tat')); bLoa.setAttribute('aria-label', on ? 'Tắt tiếng lửa' : 'Bật tiếng lửa'); } }, icon('loa')), bDoi = h('button.tron', { type: 'button', 'aria-label': 'Dời chỗ và chỉnh cỡ', onclick: () => goDat() }, icon('doi'));
-const bang = panel({ kieu: (k) => { choice.kieu = k; if (choice.bo) setMon(monCua(choice.bo, k)); }, mon: (m) => setMon(m), ten: (s) => { choice.ten = s; store.set(s); setMon(choice.mon.filter((x) => x.id !== 'soten')); }, cho: (v) => { choice.cho = v; relay(); }, ar: () => void goAr(), hoa: () => { sound.unlock(); goHoa(); } });
+const bang = panel({ kieu: (k) => { choice.kieu = k; if (choice.bo) setMon(monCua(choice.bo, k)); }, mon: (m) => setMon(m), ten: (s) => { choice.ten = s; store.set(s); setMon(choice.mon.filter((x) => x.id !== 'soten')); }, cho: (v) => { choice.cho = v; relay(); }, ar: xinAr, hoa: () => { sound.unlock(); goHoa(); } });
 const tin = h('p.tin', { role: 'status' }), nut = h('div.nut-hang'), thanh = h('div.thanh', null, tin, nut);
 const vach = h('i'), tienTrinh = h('div.tien-trinh', { 'aria-hidden': 'true' }, vach);
-const huong = h('div.huong', { hidden: true }, h('div.dt', { 'aria-hidden': 'true' }, h('i')), h('p', null, 'Chĩa điện thoại xuống sàn, rồi đưa ra xa và lại gần vài lần để máy đo đúng cỡ.'), h('button.chu.sang', { type: 'button', onclick: () => { slam?.stop(); slam = null; huong.hidden = true; void goAr('responsive'); toast('Đã bỏ bước đo: cỡ chỉ gần đúng. Nếu thấy lệch, chỉnh bằng thanh tỷ lệ.', 6000); } }, 'Bỏ qua bước đo'));
+const huong = h('div.huong', { hidden: true }, h('div.dt', { 'aria-hidden': 'true' }, h('i')), h('p', null, 'Chĩa điện thoại xuống sàn, rồi đưa ra xa và lại gần vài lần để máy đo đúng cỡ.'), h('button.chu.sang', { type: 'button', onclick: () => { slam?.stop(); slam = null; huong.hidden = true; void goAr('responsive'); toast('Đã bỏ bước đo: cỡ chỉ gần đúng. Nếu thấy lệch, chỉnh bằng thanh tỷ lệ.', 6000); } }, 'Bỏ qua bước đo'), h('button.chu.sang', { type: 'button', onclick: () => { slam?.stop(); slam = null; void goXoay('Chế độ con quay.'); } }, 'Đứng yên, chỉ dùng con quay'));
 const credit = h('p.credit', { hidden: true }, 'Bám sàn: 8th Wall Engine © 2026 Niantic Spatial, Inc. ', h('a', { href: 'https://github.com/8thwall/engine/blob/main/LICENSE', target: '_blank', rel: 'noopener' }, 'Giấy phép'));
 const sanKhau = h('div.san', { hidden: true }, video, cv, arcv, nhanBox, h('div.hud', null, bBack, tenBar, h('span.gian'), bDoi, bLoa), huong, bang.el, thanh, credit);
 let nha = home(open); app.append(nha, sanKhau);
 
 function ensure(): boolean {
   if (view) return true; if (noGL) return false;
-  try { stage = new Stage(); view = new View3D(cv, stage); stage.setYard(true); stage.onProgress = () => { if (man === 'hoa') drawHoa(); }; stage.onAllDone = () => { if (man === 'hoa') drawXong(); }; view.onTap = (x, y) => tap(view!.hit(x, y)); view.onFrame = frame3d; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Máy vừa giải phóng bộ nhớ hình. Tải lại trang để xem tiếp.', 9000); }); return true; }
+  try { stage = new Stage(); view = new View3D(cv, stage); stage.setYard(true); stage.onProgress = () => { if (man === 'hoa') drawHoa(); }; stage.onAllDone = () => { if (man === 'hoa') drawXong(); }; view.onTap = (x, y) => tap(view!.hit(x, y)); view.onFrame = frame3d; view.onDrag = (dx) => { if (man === 'dat') turn += dx * 0.008; }; view.onPinch = (k) => { if (man === 'dat') setScale(scale * k); }; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Máy vừa giải phóng bộ nhớ hình. Tải lại trang để xem tiếp.', 9000); }); return true; }
   catch (e) { console.warn(e); noGL = true; stage = null; view = null; sanKhau.classList.add('khong-gl'); return false; }
 }
 function setMan(m: Man) { man = m; sanKhau.dataset.man = m; nha.hidden = m !== 'chon'; sanKhau.hidden = m === 'chon'; document.documentElement.classList.toggle('khoa', m !== 'chon'); bang.el.hidden = m !== 'bay'; thanh.hidden = m === 'bay' || m === 'chon'; bDoi.hidden = !(m === 'hoa' && (slam || gyro)); bLoa.hidden = m !== 'hoa'; tenBar.hidden = m === 'bay'; if (m !== 'dat') huong.hidden = true; }
@@ -78,19 +80,32 @@ function aim(cam: THREE.PerspectiveCamera) {
 }
 const thanhCo = h('input', { type: 'range', min: '40', max: '120', step: '5', value: '100', 'aria-label': 'Tỷ lệ', oninput: () => { setScale(+thanhCo.value / 100); } }), tyLeSo = h('output', null, '100%');
 function setScale(s: number) { scale = Math.min(1.2, Math.max(0.4, s)); if (Math.abs(scale - 1) < 0.03) scale = 1; thanhCo.value = String(Math.round(scale * 100)); tyLeSo.textContent = scale === 1 ? 'đúng cỡ thật' : `${Math.round(scale * 100)}%`; stage?.root.scale.setScalar(scale); if (stage) stage.shadowsDirty = true; if (man === 'dat') drawDat(); }
+/** iPhone bắt xin quyền con quay: hiện một bước riêng cho rõ. Máy khác thì vào thẳng. */
+function xinAr(daTuChoi: unknown = false) {
+  if (busy || !ensure()) { if (noGL) toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; }
+  if (daTuChoi === true || canHoi()) buocQuyen({ san: () => void goAr(), xoay: () => { setMan('dat'); void goXoay('Chế độ con quay.'); }, cham: () => sound.unlock() }, daTuChoi === true); else void goAr();
+}
 async function goAr(tyLe: 'absolute' | 'responsive' = 'absolute') {
   if (busy || !ensure() || !stage || !view) { if (noGL) toast('Trình duyệt này chưa bật được đồ họa 3D (WebGL).'); return; } busy = true; const perm = askMotion(); sound.unlock(); stage.select(null); tenBar.textContent = choice.bo?.ten ?? 'Bộ tự chọn'; setMan('dat'); tin.textContent = 'Đang tải bộ bám sàn, khoảng 6 MB ở lần đầu…'; nut.replaceChildren(); turn = 0; fresh = true;
+  const q = await perm; if ((man as Man) !== 'dat') { busy = false; return; }
+  if (q === 'tu-choi') { busy = false; leaveAr(); goBay(); relay(); xinAr(true); return; }
   try {
     view.stop(); stage.setYard(false); stage.setDusk(0); dusk = 0; sanKhau.style.setProperty('--toi', '0'); track = 'do'; stage.root.visible = false; const s = stage; sanKhau.classList.add('ar'); cv.hidden = true; arcv.hidden = false;
-    slam = await startSlam({ canvas: arcv, scene: s.scene, tyLe, perm, onStart: () => { credit.hidden = false; s.shadowsDirty = true; }, onTrack: (t) => { track = t; huong.hidden = !(man === 'dat' && t === 'do'); if (man === 'dat') drawDat(); else if (t === 'yeu') toast('Máy đang mất dấu sàn. Chĩa vào chỗ sáng, nhiều chi tiết.'); }, onFrame: (dt, cam) => { if (man === 'dat') { s.root.visible = track !== 'do'; if (track !== 'do') aim(cam); } s.tick(dt); sound.tick(dt, s.heat); }, onFail: (m, denied) => { slam = null; fall(m, denied); } }); if (man !== 'dat') { leaveAr(); } else { bindAr(slam.cam); drawDat(); }
+    slam = await startSlam({ canvas: arcv, scene: s.scene, tyLe, onStart: () => { credit.hidden = false; s.shadowsDirty = true; }, onTrack: (t) => { track = t; huong.hidden = !(man === 'dat' && t === 'do'); if (man === 'dat') drawDat(); else if (t === 'yeu') toast('Máy đang mất dấu sàn. Chĩa vào chỗ sáng, nhiều chi tiết.'); }, onFrame: (dt, cam) => { if (man === 'dat') { s.root.visible = track !== 'do'; if (track !== 'do') aim(cam); } s.tick(dt); sound.tick(dt, s.heat); }, onFail: (m, denied) => { slam = null; fall(m, denied); } }); if (man !== 'dat') { leaveAr(); } else { bindAr(slam.cam); drawDat(); }
   } catch (e) { console.warn(e); slam = null; if (man === 'dat') await fall('Không tải được bộ bám sàn.', false); }
   busy = false;
 }
 /** Không bám sàn được thì dùng camera kèm con quay. */
 async function fall(msg: string, denied: boolean) {
   credit.hidden = true; huong.hidden = true; arcv.hidden = true; cv.hidden = false; if (!stage || !view || man === 'chon' || man === 'bay') return; if (denied) { toast(msg, 7000); leaveAr(); goBay(); relay(); return; }
-  try { gyro = await startGyro(video); stage.root.visible = true; stage.setYard(false); video.hidden = false; view.lock = true; view.resize(); view.start(); track = 'tot'; fresh = true; setMan('dat'); drawDat(); toast(`${msg} Chuyển sang chế độ đứng yên: bạn xoay người để ngắm, đừng bước đi.`, 7000); }
-  catch { toast(`${msg} Camera cũng chưa mở được, nên bộ lễ hiện ở chế độ xem 3D.`, 7000); leaveAr(); goBay(); relay(); }
+  await goXoay(msg);
+}
+async function goXoay(msg: string) {
+  if (!stage || !view) return; credit.hidden = true; huong.hidden = true; arcv.hidden = true; cv.hidden = false; stage.select(null); stage.setDusk(0); dusk = 0; sanKhau.style.setProperty('--toi', '0');
+  try {
+    gyro = await startGyro(video); stage.root.visible = true; stage.setYard(false); video.hidden = false; view.lock = true; view.resize(); view.start(); track = 'tot'; fresh = true; setMan('dat'); drawDat(); toast(`${msg} Bạn đứng yên và xoay điện thoại để ngắm, đừng bước đi.`, 6000);
+    const g = gyro; setTimeout(() => { if (gyro === g && !g.co()) toast('Chưa nhận được tín hiệu con quay, nên hình chưa xoay theo máy. Đóng hẳn trình duyệt, mở lại trang rồi chọn Cho phép.', 9000); }, 2500);
+  } catch { toast(`${msg} Camera chưa mở được, nên bộ lễ hiện ở chế độ xem 3D.`, 7000); leaveAr(); goBay(); relay(); }
 }
 function bindAr(cam: THREE.PerspectiveCamera) { offAr?.(); offAr = gestures(arcv, { tap: (x, y) => { if (man !== 'hoa' || !stage) return; ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), cam); tap(stage.pick(ray)); }, drag: (dx) => { if (man === 'dat') { turn += dx * 0.008; } }, pinch: (s) => { if (man === 'dat') setScale(scale * s); } }); }
 function leaveAr() { offAr?.(); offAr = null; slam?.stop(); slam = null; gyro?.stop(); gyro = null; video.hidden = true; arcv.hidden = true; cv.hidden = false; credit.hidden = true; huong.hidden = true; sanKhau.classList.remove('ar'); scale = 1; thanhCo.value = '100'; tyLeSo.textContent = 'đúng cỡ thật'; if (view) { view.lock = false; view.cam.fov = 40; } if (stage) { stage.root.visible = true; stage.root.position.set(0, 0, 0); stage.root.rotation.set(0, 0, 0); stage.root.scale.setScalar(1); stage.shadowsDirty = true; } }
